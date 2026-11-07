@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PortCall Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: navy rail + command bar + working canvas. Map, tower table and drawer share one live clock. */
+:root{
+  --bg:#F3F6FB;--surface:#FFFFFF;--surface2:#F7F9FD;--ink:#0B1B3A;--muted:#5B6784;--line:#E1E7F1;
+  --accent:#EB4A26;--accent-ink:#FFFFFF;--brand:#081F4B;--blue:#2F7DF6;--blue-soft:#E4EEFE;
+  --good:#16915A;--good-soft:#E3F5EC;--warn:#C98200;--warn-soft:#FFF3D9;--crit:#D3352B;--crit-soft:#FDE9E7;
+  --sea:#DDEBFB;--sea2:#CBDFF6;--land:#E6EBF3;--rail:#081F4B;--rail-ink:#C7D3EC;--shadow:0 1px 2px rgba(8,31,75,.06),0 8px 24px rgba(8,31,75,.06);
+  --f-ui:'Manrope',system-ui,sans-serif;--f-disp:'Sora','Manrope',sans-serif;--f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#060D20;--surface:#0D1834;--surface2:#101E3E;--ink:#E7EDFA;--muted:#8B9AB9;--line:#1B2B50;
+  --blue:#5B9BFF;--blue-soft:#14284F;--good:#38C487;--good-soft:#0F2B24;--warn:#F0B13B;--warn-soft:#2E2410;--crit:#FF6B5E;--crit-soft:#341A1C;
+  --sea:#0A1A3B;--sea2:#0D2149;--land:#14234A;--rail:#040A18;--rail-ink:#9FB0D3;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#060D20;--surface:#0D1834;--surface2:#101E3E;--ink:#E7EDFA;--muted:#8B9AB9;--line:#1B2B50;
+  --blue:#5B9BFF;--blue-soft:#14284F;--good:#38C487;--good-soft:#0F2B24;--warn:#F0B13B;--warn-soft:#2E2410;--crit:#FF6B5E;--crit-soft:#341A1C;
+  --sea:#0A1A3B;--sea2:#0D2149;--land:#14234A;--rail:#040A18;--rail-ink:#9FB0D3;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:13.5px;line-height:1.45;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:216px minmax(0,1fr);height:100%}
+/* rail */
+.rail{background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;padding:16px 12px;gap:4px;min-height:0;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 14px;color:#fff}
+.brand svg{flex:none}.brand b{font-family:var(--f-disp);font-size:14px;line-height:1.1;font-weight:600}.brand small{display:block;font-size:10px;color:var(--rail-ink);font-weight:500;letter-spacing:.4px}
+.sec{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#6F82AD;padding:12px 10px 4px;font-weight:700}
+.nav{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;color:var(--rail-ink);font-weight:600}
+.nav:hover{background:rgba(255,255,255,.06)}
+.nav.on{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
+.nav .cnt{margin-left:auto;background:var(--accent);color:#fff;font-size:10px;font-weight:800;border-radius:9px;padding:0 6px;line-height:16px}
+.nav[disabled]{opacity:.4;cursor:not-allowed}
+.rail .foot{margin-top:auto;font-size:11px;color:#6F82AD;padding:10px;border-top:1px solid rgba(255,255,255,.08)}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar .sp{flex:1}
+.seg{display:inline-flex;max-width:100%;overflow-x:auto;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{border:0;background:none;padding:5px 10px;border-radius:7px;font-weight:600;color:var(--muted);font-size:12.5px}
+.seg button.on{background:var(--brand);color:#fff}
+:root[data-theme="dark"] .seg button.on{background:var(--blue-soft);color:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg button.on{background:var(--blue-soft);color:var(--ink)}}
+.lbl{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.clock{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 12px;background:var(--surface2)}
+.clock .t{font-family:var(--f-mono);font-weight:600;font-size:15px}
+.ibtn{border:1px solid var(--line);background:var(--surface);border-radius:8px;height:28px;min-width:28px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:700;font-size:12px}
+.ibtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.live{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 var(--good);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.canvas{flex:1;overflow:auto;padding:18px 20px 28px;min-height:0}
+.h1{font-family:var(--f-disp);font-size:20px;font-weight:600;margin:0;letter-spacing:-.2px}
+.sub{color:var(--muted);margin:2px 0 0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0}
+.card>.ch{display:flex;align-items:center;gap:8px;padding:12px 14px 0}
+.card>.ch h3{margin:0;font-size:13px;font-weight:700}
+.card>.ch .r{margin-left:auto;color:var(--muted);font-size:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.kpi{padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.kpi .v{font-family:var(--f-disp);font-size:28px;font-weight:600;line-height:1.1;letter-spacing:-.5px}
+.kpi .l{color:var(--muted);font-weight:600;font-size:12px}
+.kpi .d{font-size:11.5px;color:var(--muted)}
+.kpi svg{margin-top:4px;width:100%;height:28px}
+.kpi.crit .v{color:var(--crit)}.kpi.warn .v{color:var(--warn)}
+.row2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.map{position:relative}
+.map svg{display:block;width:100%;height:auto;border-radius:0 0 14px 14px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:0 14px 10px;color:var(--muted);font-size:11.5px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.attn{display:flex;flex-direction:column;padding:8px}
+.att{display:flex;gap:10px;text-align:left;background:none;border:0;border-radius:10px;padding:9px;align-items:flex-start;width:100%}
+.att:hover{background:var(--surface2)}
+.att .ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
+.att b{display:block}.att span{color:var(--muted);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;line-height:18px;white-space:nowrap}
+.c-high{background:var(--crit-soft);color:var(--crit)}.c-med{background:var(--warn-soft);color:var(--warn)}.c-low{background:var(--good-soft);color:var(--good)}.c-grey{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}.c-blue{background:var(--blue-soft);color:var(--blue)}
+.tw{overflow:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:700;background:var(--surface)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--surface2)}
+tr.sev td:first-child{box-shadow:inset 3px 0 0 var(--crit)}tr.sev2 td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.vn b{display:block}.vn span{color:var(--muted);font-size:11.5px}
+.steps{display:inline-flex;gap:3px}.steps i{width:16px;height:6px;border-radius:3px;background:var(--line)}.steps i.ok{background:var(--good)}.steps i.pn{background:var(--warn)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px}
+.pill{border:1px solid var(--line);background:var(--surface2);border-radius:999px;padding:3px 11px;font-weight:600;color:var(--muted);font-size:12px}
+.pill.on{background:var(--brand);border-color:var(--brand);color:#fff}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(5,12,30,.45);z-index:30;backdrop-filter:blur(2px)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--surface);z-index:31;box-shadow:-20px 0 50px rgba(0,0,0,.25);display:flex;flex-direction:column;animation:slide .22s ease-out;padding-right:env(safe-area-inset-right,0px)}
+@keyframes slide{from{transform:translateX(30px);opacity:.4}}
+.dh{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.db{overflow:auto;padding:14px 18px 24px;display:flex;flex-direction:column;gap:14px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fact{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.fact .l{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:700}.fact .v{font-family:var(--f-mono);font-weight:600;font-size:15px}
+.fact.bad .v{color:var(--crit)}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface)}
+.box h4{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.2px}
+.stepper{display:flex;align-items:center}
+.stp{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;font-size:11px;color:var(--muted);text-align:center}
+.stp b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--muted);font-size:11px}
+.stp.ok b{background:var(--good);color:#fff}.stp.pn b{background:var(--warn);color:#fff}
+.stl{flex:1;height:2px;background:var(--line);margin-top:-16px}.stl.ok{background:var(--good)}
+.opt{border:1px solid var(--line);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.opt.rec{border-color:var(--good);background:var(--good-soft)}
+.opt .t{display:flex;gap:8px;align-items:center;font-weight:800}
+.opt .m{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:700;font-size:12.5px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.dk{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.tl{border-left:2px solid var(--line);margin:4px 0 0 6px;padding-left:14px;display:flex;flex-direction:column;gap:9px}
+.tl div{position:relative}.tl div:before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--good);border:2px solid var(--surface)}
+.tl .w:before{background:var(--warn)}.tl .x:before{background:var(--crit)}.tl .f:before{background:var(--line)}
+.tl small{color:var(--muted)}
+.note{background:var(--blue-soft);border-radius:10px;padding:8px 10px;color:var(--ink);font-size:12.5px}
+/* gantt */
+.gantt{padding:10px 14px 14px;overflow:auto}
+.gin{min-width:720px;position:relative}
+.gh{display:grid;grid-template-columns:70px minmax(0,1fr);color:var(--muted);font-size:11px}
+.gh .ax{position:relative;height:20px;border-bottom:1px solid var(--line)}
+.gh .ax span{position:absolute;transform:translateX(-50%);font-family:var(--f-mono)}
+.gr{display:grid;grid-template-columns:70px minmax(0,1fr);height:54px;border-bottom:1px solid var(--line);align-items:center}
+.gr .lab{font-weight:800}.gr .lab small{display:block;color:var(--muted);font-weight:500;font-size:11px}
+.gr .tr{position:relative;height:100%;background-image:repeating-linear-gradient(90deg,var(--line) 0,var(--line) 1px,transparent 1px,transparent 5%)}
+.bar2{position:absolute;top:9px;height:36px;border-radius:7px;padding:3px 8px;font-size:11.5px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;justify-content:center;line-height:1.15;cursor:pointer;border:0;text-align:left}
+.bar2 small{font-weight:500;opacity:.85;font-size:10.5px}
+.b-conf{background:var(--brand)}.b-plan{background:var(--blue)}
+.b-rel{background:repeating-linear-gradient(45deg,var(--blue-soft),var(--blue-soft) 5px,var(--surface) 5px,var(--surface) 9px);color:var(--blue);border:1px solid var(--blue)}
+.b-bad{background:repeating-linear-gradient(45deg,var(--crit),var(--crit) 5px,#ff8a80 5px,#ff8a80 9px);color:#fff;top:42px;height:8px;padding:0;border-radius:4px}
+.b-sug{background:var(--surface);border:2px dashed var(--good);color:var(--good)}
+.nowl{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);z-index:3;pointer-events:none}
+.nowl:before{content:"NOW";position:absolute;top:-19px;left:-14px;background:var(--accent);color:#fff;font-size:9px;font-weight:800;padding:0 4px;border-radius:3px}
+.confl{display:flex;flex-direction:column;gap:8px;padding:12px}
+/* alerts */
+.al{display:flex;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:flex-start}
+.al:last-child{border-bottom:0}
+.al .ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+.al .b{flex:1;min-width:0}.al .b b{display:block}.al .b span{color:var(--muted)}
+.al.done{opacity:.55}
+.ic.crit{background:var(--crit-soft);color:var(--crit)}.ic.warn{background:var(--warn-soft);color:var(--warn)}.ic.info{background:var(--blue-soft);color:var(--blue)}
+/* settings */
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.int{padding:14px;display:flex;flex-direction:column;gap:6px}
+.int .t{display:flex;align-items:center;gap:8px;font-weight:800}
+.int p{margin:0;color:var(--muted);font-size:12.5px}
+.sw{margin-left:auto;width:36px;height:20px;border-radius:11px;background:var(--line);position:relative;border:0;padding:0}
+.sw:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:var(--good)}.sw.on:after{left:18px}
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 14px 14px}
+.ft{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.ft.off{opacity:.5}
+input[type=range]{accent-color:var(--accent);width:100%}
+/* modal + toast */
+.modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(5,12,30,.5)}
+.mail{width:min(520px,100%);background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.mail .mh{padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--line);font-size:12.5px}
+.mail .mb{padding:16px;display:flex;flex-direction:column;gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--brand);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:50;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+:root[data-theme="dark"] .toast{background:var(--blue-soft);color:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .toast{background:var(--blue-soft);color:var(--ink)}}
+.cap{font-size:11.5px;color:var(--muted)}
+.vm{transition:transform .5s linear}
+@media (max-width:1100px){.row2{grid-template-columns:minmax(0,1fr)}.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.sgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .bar .lbl{display:none}.bar{gap:8px}.seg button{padding:5px 8px;white-space:nowrap}.clock{margin-left:auto}.head .cap{display:none}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .rail{flex-direction:row;padding:8px;overflow-x:auto;gap:2px;align-items:center}
+  .brand{padding:0 8px 0 4px}.brand small,.sec,.rail .foot{display:none}
+  .nav{width:auto;white-space:nowrap;padding:7px 10px}.nav.on{box-shadow:inset 0 -2px 0 var(--accent)}
+  .bar{padding:8px max(16px,env(safe-area-inset-left,0px))}.canvas{padding:14px max(16px,env(safe-area-inset-left,0px)) 28px}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}.feat{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.drawer,.live,.vm{animation:none;transition:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+(function(){
+"use strict";
+var $=function(s,r){return (r||document).querySelector(s)};
+var fm=function(m){m=Math.round(m);var d=m>=1440?1:0;m=((m%1440)+1440)%1440;var h=Math.floor(m/60),n=m%60;return (h<10?'0':'')+h+':'+(n<10?'0':'')+n+(d?'+1':'')};
+var fd=function(m){var s=m<0?'-':'+';m=Math.abs(Math.round(m));var h=Math.floor(m/60),n=m%60;return s+(h?h+'h ':'')+(n?n+'m':(h?'':'0m'))};
+var fw=function(m){m=Math.round(m);if(m<=0)return 'None';var h=Math.floor(m/60),n=m%60;return (h?h+' h ':'')+(n?n+' m':'')};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var I={
+ tower:'<path d="M3 20h18M6 20V10l6-6 6 6v10M10 20v-5h4v5"/>',
+ berth:'<path d="M3 6h18M3 12h12M3 18h16"/>',
+ bell:'<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 21h4"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+ play:'<path d="M8 5l11 7-11 7z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
+ warn:'<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ check:'<path d="M5 12l5 5 9-10"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ ship:'<path d="M3 15l2 5h14l2-5-9-3zM12 12V4h4"/>',anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13a7 7 0 0 0 14 0M8 11h8"/>',
+ plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>'
+};
+var ic=function(n,s){return '<svg width="'+(s||16)+'" height="'+(s||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>'};
+var LOGO='<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+/* ---------- demo data ---------- */
+var FROM=[[8,50],[6,210],[40,350],[190,6],[120,372],[6,120]];
+function V(o){o.plan=o.plan==null?o.decl+30:o.plan;o.from=FROM[o.fi||0];o.dec=null;o.opts=o.opts||[];return o}
+var PORTS={
+ sohar:{name:'Port of Sohar',caps:{pms:true,tos:false,marine:false},cobalt:{rel0:720,rel1:840},v:[
+  V({id:'meridian',name:'MV Sample Meridian',agent:'Sample Agency',type:'Container, 2,800 TEU',scn:'2026/0412',decl:480,pred:470,conf:25,berth:'B1',free:840,ops:390,fi:0,h:[560,545,520,505,498,490,486,481,476,473,471,470],cl:{scn:2,pan:2,ac:1,dc:0},
+   opts:[{id:'A',t:'Reassign to Berth B3',d:'B3 is free from 07:00. Pilot and two tugs available at 08:30. Cargo type fits B3.',wait:40,rec:1,apply:{berth:'B3',free:420}},
+         {id:'B',t:'Hold at anchorage for B1',d:'Berthing at 14:00 when B1 is released. No change to the berth plan.',wait:370,apply:{hold:1}},
+         {id:'C',t:'Share an adjusted arrival window',d:'Ask the agent to arrive between 13:30 and 14:00. Needs agent acknowledgement and a navigational check.',wait:30,apply:{pred:810,decl:810,conf:15,adj:1}}]}),
+  V({id:'pearl',name:'MV Sample Pearl',agent:'Gulf Marine Agency',type:'Bulk carrier',scn:'2026/0418',decl:1080,pred:1350,conf:40,berth:null,free:0,ops:480,fi:2,cause:'swell on the approach, speed reduced to 9.8 kn',h:[1085,1090,1110,1140,1180,1230,1270,1300,1320,1335,1345,1350],cl:{scn:2,pan:1,ac:0,dc:0},
+   opts:[{id:'A',t:'Plan Berth B2 from 23:00',d:'B2 is free after MV Sample Aurora leaves at 13:15. Holds the slot for the new arrival time.',wait:0,rec:1,apply:{berth:'B2',free:795}},
+         {id:'B',t:'Keep the original 18:00 slot',d:'Releases the slot late if the vessel does not recover speed. Not recommended.',wait:0,apply:{}}]}),
+  V({id:'horizon',name:'MV Sample Horizon',agent:'Sample Agency',type:'General cargo',scn:'2026/0409',decl:690,pred:735,conf:20,berth:'B4',free:780,ops:465,fi:5,h:[690,690,700,705,712,718,722,726,729,731,733,735],cl:{scn:2,pan:2,ac:0,dc:0},
+   opts:[{id:'A',t:'Berth at B4 when free (13:00)',d:'Wait of 45 minutes. No other berth fits the cargo type.',wait:45,rec:1,apply:{hold:1}},
+         {id:'B',t:'Swap order with MV Sample Orion',d:'Orion arrives later, so B4 would not wait. Needs terminal agreement.',wait:0,apply:{free:735}}]}),
+  V({id:'aurora',name:'MV Sample Aurora',agent:'Gulf Marine Agency',type:'Container, 1,900 TEU',scn:'2026/0401',decl:390,pred:375,conf:15,berth:'B2',free:360,ops:420,fi:1,h:[420,410,402,395,390,386,383,380,378,376,375,375],cl:{scn:2,pan:2,ac:1,dc:0},opts:[]}),
+  V({id:'orion',name:'MV Sample Orion',agent:'Coastal Agency',type:'Tanker',scn:'2026/0421',decl:900,pred:905,conf:15,berth:'B3',free:900,ops:390,fi:3,h:[900,902,903,903,904,904,905,905,905,905,905,905],cl:{scn:2,pan:2,ac:0,dc:0},opts:[]})
+ ],events:[
+  {t:420,run:function(P){var v=g(P,'pearl');v.pred=1380;v.h.push(1380);alert('warn','ETA changed: MV Sample Pearl','Predicted ETA moved to 23:00 (declared 18:00). '+v.cause+'.',['pa','agent','marine'],'pearl')}},
+  {t:600,run:function(P){var v=g(P,'meridian');if(v.berth==='B1'){v.free=810;alert('info','Berth release earlier: B1','Terminal reports 2 more cranes working. B1 now predicted free at 13:30.',['pa','terminal'],'meridian')}}}]},
+ duqm:{name:'Port of Duqm',caps:{pms:false,tos:false,marine:false},v:[
+  V({id:'d1',name:'MV Sample Nadir',agent:'Gulf Marine Agency',type:'Tanker',scn:'2026/0377',decl:560,pred:585,conf:30,berth:null,free:0,ops:360,fi:0,h:[560,560,565,570,575,578,580,582,583,584,585,585],cl:{scn:2,pan:2,ac:0,dc:0},opts:[]}),
+  V({id:'d2',name:'MV Sample Falcon',agent:'Sample Agency',type:'Ro-ro',scn:'2026/0380',decl:840,pred:1010,conf:45,berth:null,free:0,ops:300,fi:2,cause:'adverse weather, route changed',h:[840,845,860,900,940,970,990,1000,1005,1008,1010,1010],cl:{scn:2,pan:1,ac:0,dc:0},opts:[]}),
+  V({id:'d3',name:'MV Sample Tern',agent:'Coastal Agency',type:'Bulk carrier',scn:'2026/0384',decl:1200,pred:1195,conf:25,berth:null,free:0,ops:420,fi:5,h:[1200,1198,1197,1196,1196,1195,1195,1195,1195,1195,1195,1195],cl:{scn:2,pan:2,ac:0,dc:0},opts:[]})
+ ],events:[]},
+ salalah:{name:'Port of Salalah',caps:{pms:true,tos:true,marine:true},cobalt:{rel0:600,rel1:660},v:[
+  V({id:'s1',name:'MV Sample Dhofar',agent:'Sample Agency',type:'Container, 6,100 TEU',scn:'2026/0502',decl:450,pred:520,conf:25,berth:'B2',free:640,ops:480,fi:0,cause:'queue at the pilot station',h:[450,455,470,490,505,512,516,518,519,520,520,520],cl:{scn:2,pan:2,ac:0,dc:0},
+   opts:[{id:'A',t:'Reassign to Berth B4',d:'B4 is free from 08:00. Pilot and two tugs available at 09:00.',wait:20,rec:1,apply:{berth:'B4',free:540}},{id:'B',t:'Hold for B2',d:'Berthing at 10:40 after release.',wait:120,apply:{hold:1}}]}),
+  V({id:'s2',name:'MV Sample Qara',agent:'Gulf Marine Agency',type:'Container, 3,400 TEU',scn:'2026/0505',decl:700,pred:705,conf:15,berth:'B1',free:700,ops:420,fi:3,h:[700,701,702,703,703,704,704,705,705,705,705,705],cl:{scn:2,pan:2,ac:0,dc:0},opts:[]}),
+  V({id:'s3',name:'MV Sample Raysut',agent:'Coastal Agency',type:'Container, 4,800 TEU',scn:'2026/0509',decl:960,pred:1020,conf:30,berth:'B3',free:1050,ops:420,fi:5,h:[960,965,980,995,1005,1012,1016,1018,1019,1020,1020,1020],cl:{scn:2,pan:1,ac:0,dc:0},opts:[{id:'A',t:'Berth at B3 when free',d:'Wait of 30 minutes.',wait:30,rec:1,apply:{hold:1}}]})
+ ],events:[]}
+};
+function g(P,id){for(var i=0;i<P.v.length;i++)if(P.v[i].id===id)return P.v[i]}
+var ROLES={pa:'Port Authority',agent:'Shipping Agent',terminal:'Terminal Operator',marine:'Marine Department'};
+var AGENT='Sample Agency';
+var S={port:'sohar',role:'pa',view:'tower',clock:330,playing:false,speed:6,sel:null,thr:120,filter:'all',alerts:[],toast:'',mail:null,prev:null,rejecting:null,done:{},nid:1};
+Object.keys(PORTS).forEach(function(k){var P=PORTS[k];P.v.forEach(function(v){v.orig={berth:v.berth,free:v.free,pred:v.pred}});P.fired={}});
+function alert(sev,t,d,aud,vid,port){S.alerts.unshift({id:S.nid++,sev:sev,t:t,d:d,aud:aud,vid:vid,port:port||S._ek||S.port,time:S.clock,ack:{}})}
+(function seed(){
+ alert('crit','Berth conflict: MV Sample Meridian','Berth B1 is predicted free at 14:00 but the vessel reaches the pilot station at 07:50. Options are ready.',['pa','terminal','agent'],'meridian','sohar');
+ alert('warn','ETA changed: MV Sample Pearl','Predicted ETA moved from 18:00 to 22:30. Swell on the approach, speed reduced to 9.8 kn.',['pa','agent','marine'],'pearl','sohar');
+ alert('warn','Short wait expected: MV Sample Horizon','Berth B4 free at 13:00, arrival 12:15. Expected wait 45 minutes.',['pa','terminal'],'horizon','sohar');
+ alert('info','Plan confirmed: MV Sample Aurora','Berth B2, pilot boarding 06:15.',['pa','agent','marine','terminal'],'aurora','sohar');
+ alert('crit','Berth conflict: MV Sample Dhofar','Berth B2 predicted free at 10:40, vessel arrives 08:40.',['pa','terminal','agent'],'s1','salalah');
+ S.alerts.forEach(function(a){a.time=300});
+})();
+var P_=function(){return PORTS[S.port]};
+var hasBerth=function(){return P_().caps.pms};
+var wait=function(v){return v.berth&&hasBerth()?Math.max(0,v.free-v.pred):0};
+var conflict=function(v){return !!(v.berth&&hasBerth()&&!v.dec&&v.free>v.plan&&v.opts.length)};
+var delta=function(v){return v.pred-v.decl};
+function risk(v){var w=wait(v),d=Math.abs(delta(v));if(v.dec&&v.dec.ok&&v.dec.opt!=='B'&&w<60&&d<S.thr)return 'low';if(w>=120||d>=S.thr)return 'high';if(w>=30||d>=60)return 'med';return 'low'}
+function startAt(v){return v.berth&&hasBerth()?Math.max(v.pred+40,v.free):v.pred+40}
+function mine(v){return S.role!=='agent'||v.agent===AGENT}
+function vis(){return P_().v.filter(mine)}
+var RL={high:'High',med:'Medium',low:'Low'};
+var rank={high:0,med:1,low:2};
+/* ---------- actions ---------- */
+function toast(m){S.toast=m;renderToast();clearTimeout(toast.t);toast.t=setTimeout(function(){S.toast='';renderToast()},2600)}
+function accept(v,id){
+ var o=v.opts.filter(function(x){return x.id===id})[0];if(!o||S.role!=='pa')return;
+ var old=v.free;Object.keys(o.apply).forEach(function(k){if(k!=='hold')v[k]=o.apply[k]});
+ if('decl' in o.apply)v.plan=v.decl+30;v.dec={ok:true,opt:id,title:o.t,by:'Port Authority',at:S.clock};S.rejecting=null;S.prev=null;
+ alert('info','Plan confirmed: '+v.name,o.t+'. Berth '+(v.berth||'to be set')+'. Shared with agent, marine and terminal.',['pa','agent','marine','terminal'],v.id);
+ toast('Option '+id+' accepted. Agent, marine and terminal notified.');render()}
+function reject(v,why){v.dec={ok:false,why:why,by:'Port Authority',at:S.clock};S.rejecting=null;toast('Recommendation rejected: '+why);render()}
+/* ---------- charts ---------- */
+function spark(a,col){var w=120,h=28,mn=Math.min.apply(0,a),mx=Math.max.apply(0,a),r=(mx-mn)||1;
+ var pts=a.map(function(y,i){return [i/(a.length-1)*w,h-3-((y-mn)/r)*(h-8)]});
+ var d=pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join('');
+ return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="'+col+'" opacity=".12"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" vector-effect="non-scaling-stroke"/><circle cx="'+pts[pts.length-1][0]+'" cy="'+pts[pts.length-1][1]+'" r="2.6" fill="'+col+'"/></svg>'}
+function etaBar(v){var W=150,c=W/2,sc=(W/2-6)/360,d=Math.max(-360,Math.min(360,delta(v))),x=c+d*sc,col=Math.abs(delta(v))>=S.thr?'var(--crit)':Math.abs(delta(v))>=60?'var(--warn)':'var(--good)';
+ return '<svg width="'+W+'" height="22" viewBox="0 0 '+W+' 22" aria-label="Predicted versus declared"><line x1="4" x2="'+(W-4)+'" y1="11" y2="11" stroke="var(--line)" stroke-width="2"/><line x1="'+c+'" x2="'+x+'" y1="11" y2="11" stroke="'+col+'" stroke-width="4" stroke-linecap="round" opacity=".35"/><rect x="'+(c-3)+'" y="5" width="6" height="12" rx="2" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.5"/><circle cx="'+x+'" cy="11" r="5" fill="'+col+'"/></svg>'}
+function etaChart(v){var W=500,H=170,L=44,R=14,T=12,B=26,h=v.h.slice(),n=h.length,band=h.map(function(_,i){return 150-(150-v.conf)*(i/(n-1))});
+ var all=h.concat([v.decl]);h.forEach(function(y,i){all.push(y+band[i]);all.push(y-band[i])});
+ var mn=Math.min.apply(0,all),mx=Math.max.apply(0,all),pad=(mx-mn)*.08;mn-=pad;mx+=pad;
+ var X=function(i){return L+i/(n-1)*(W-L-R)},Y=function(m){return T+(1-(m-mn)/(mx-mn))*(H-T-B)};
+ var up=h.map(function(y,i){return X(i)+','+Y(y+band[i])}),dn=h.map(function(y,i){return X(i)+','+Y(y-band[i])}).reverse();
+ var line=h.map(function(y,i){return (i?'L':'M')+X(i)+' '+Y(y)}).join('');
+ var tk='';for(var k=0;k<4;k++){var m=mn+(mx-mn)*k/3;tk+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(m)+'" y2="'+Y(m)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(m)+3)+'" text-anchor="end" font-size="10" fill="var(--muted)" font-family="JetBrains Mono,monospace">'+fm(m)+'</text>'}
+ var xl='';[0,3,6,9,11].forEach(function(i){xl+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--muted)">'+(i===11?'now':'-'+(11-i)+'h')+'</text>'});
+ return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Predicted ETA over the last 12 hours against declared ETA">'+tk+xl+'<polygon points="'+up.concat(dn).join(' ')+'" fill="var(--blue)" opacity=".16"/><line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v.decl)+'" y2="'+Y(v.decl)+'" stroke="var(--muted)" stroke-dasharray="4 4"/><text x="'+(W-R)+'" y="'+(Y(v.decl)-4)+'" text-anchor="end" font-size="10" fill="var(--muted)">declared '+fm(v.decl)+'</text><path d="'+line+'" fill="none" stroke="var(--blue)" stroke-width="2.4"/><circle cx="'+X(n-1)+'" cy="'+Y(h[n-1])+'" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></svg>'}
+/* ---------- map ---------- */
+var BY={B1:105,B2:165,B3:225,B4:285},PIL=[250,190],ANC=[240,310];
+function pos(v){var c=S.clock,t=Math.max(0,Math.min(1,1-(v.pred-c)/360)),fx=v.from[0],fy=v.from[1],bx,by,tgt;
+ if(v.berth&&hasBerth()){bx=378;by=BY[v.berth]}else{bx=372;by=BY.B2+(v.id.length*13%90)}
+ var st=startAt(v),dep=st+v.ops;if(c>=dep)return null;
+ var x,y;
+ if(c<v.pred){x=fx+(PIL[0]-fx)*t;y=fy+(PIL[1]-fy)*t;tgt=PIL}
+ else if(c>=st){x=bx;y=by;tgt=[bx+20,by]}
+ else{var wt=st-v.pred>90&&hasBerth(),T=wt?ANC:[bx,by],u=Math.min(1,(c-v.pred)/40);if(wt&&c>v.pred+40){x=ANC[0]+((v.id.charCodeAt(1)||3)%5)*8;y=ANC[1]-6;tgt=PIL}else{x=PIL[0]+(T[0]-PIL[0])*u;y=PIL[1]+(T[1]-PIL[1])*u;tgt=T}}
+ var ang=Math.atan2(tgt[1]-y,tgt[0]-x)*180/Math.PI;if(c<v.pred)ang=Math.atan2(PIL[1]-fy,PIL[0]-fx)*180/Math.PI;
+ return {x:x,y:y,a:ang}}
+function mapLayer(){var out='';vis().forEach(function(v){var p=pos(v);if(!p)return;var r=risk(v),col=r==='high'?'var(--crit)':r==='med'?'var(--warn)':'var(--good)',ring=r==='high'?'<circle r="13" fill="none" stroke="'+col+'" stroke-width="1.5"><animate attributeName="r" values="9;18" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="1.8s" repeatCount="indefinite"/></circle>':'';
+ var sel=S.sel===v.id?'<circle r="14" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>':'';
+ out+='<g class="vm" tabindex="0" role="button" aria-label="'+esc(v.name)+'" style="cursor:pointer" data-open="'+v.id+'" transform="translate('+p.x.toFixed(1)+' '+p.y.toFixed(1)+')">'+ring+sel+'<g transform="rotate('+p.a.toFixed(0)+')"><path d="M9 0L-6 5.5L-3 0L-6 -5.5Z" fill="'+col+'" stroke="var(--surface)" stroke-width="1.5"/></g><text x="12" y="'+(p.y<22?16:-8)+'" font-size="10.5" font-weight="700" fill="var(--ink)" stroke="var(--sea)" stroke-width="3" paint-order="stroke">'+esc(v.name.replace('MV Sample ',''))+'</text></g>'});
+ return out}
+function mapSvg(){var piers='',bs=['B1','B2','B3','B4'];bs.forEach(function(b){piers+='<rect x="392" y="'+(BY[b]-7)+'" width="62" height="14" rx="3" fill="var(--land)" stroke="var(--line)"/>'+(hasBerth()?'<text x="404" y="'+(BY[b]+3.5)+'" font-size="9" font-weight="800" fill="var(--muted)">'+b+'</text>':'')});
+ var lines='';for(var i=0;i<7;i++)lines+='<line x1="0" x2="640" y1="'+(i*60)+'" y2="'+(i*60)+'" stroke="var(--sea2)" stroke-width="1"/>';for(i=0;i<11;i++)lines+='<line y1="0" y2="380" x1="'+(i*60)+'" x2="'+(i*60)+'" stroke="var(--sea2)" stroke-width="1"/>';
+ return '<svg viewBox="0 0 640 380" role="img" aria-label="Approach map for '+esc(P_().name)+'"><rect width="640" height="380" fill="var(--sea)"/>'+lines+'<path d="M445 0H640V380H445C470 300 462 90 445 0Z" fill="var(--land)"/>'+piers+
+ '<circle cx="'+ANC[0]+'" cy="'+ANC[1]+'" r="46" fill="none" stroke="var(--muted)" stroke-dasharray="4 5" opacity=".7"/><text x="'+ANC[0]+'" y="'+(ANC[1]+62)+'" text-anchor="middle" font-size="10" fill="var(--muted)" letter-spacing="1.2">ANCHORAGE</text>'+
+ '<path d="M'+PIL[0]+' '+PIL[1]+'L380 '+BY.B2+'M'+PIL[0]+' '+PIL[1]+'L380 '+BY.B3+'" stroke="var(--blue)" stroke-width="1.5" stroke-dasharray="2 5" opacity=".7"/>'+
+ '<g transform="translate('+PIL[0]+' '+PIL[1]+')"><circle r="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/><circle r="2.5" fill="var(--accent)"/><text x="0" y="24" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--muted)" stroke="var(--sea)" stroke-width="3" paint-order="stroke">PILOT BOARDING POINT</text></g>'+
+ '<text x="552" y="196" text-anchor="middle" font-size="12" font-weight="800" fill="var(--muted)" letter-spacing="2">'+esc(P_().name.replace('Port of ','').toUpperCase())+'</text><text x="552" y="212" text-anchor="middle" font-size="10" fill="var(--muted)">community</text>'+
+ '<g id="vl">'+mapLayer()+'</g></svg>'}
+/* ---------- views ---------- */
+function reasonShort(v){if(v.dec&&v.dec.ok&&v.dec.opt!=='-')return 'Plan confirmed: '+v.dec.title;if(conflict(v))return 'Berth '+v.berth+' free at '+fm(v.free)+', wait '+fw(wait(v));if(Math.abs(delta(v))>=S.thr)return 'ETA '+fd(delta(v))+' vs declared';if(wait(v)>0)return 'Wait '+fw(wait(v))+' at '+v.berth;return 'On plan'}
+function clr(v){var c=v.cl,st=function(x){return x===2?'ok':x===1?'pn':''};return '<span class="steps" title="SCN, PAN, AC, DC"><i class="'+st(c.scn)+'"></i><i class="'+st(c.pan)+'"></i><i class="'+st(c.ac)+'"></i><i class="'+st(c.dc)+'"></i></span>'}
+function sortV(a){return a.slice().sort(function(x,y){return rank[risk(x)]-rank[risk(y)]||x.pred-y.pred})}
+function kpis(){var a=vis(),c=a.filter(conflict).length,m=a.filter(function(v){return Math.abs(delta(v))>=S.thr}).length,w=a.reduce(function(s,v){return s+wait(v)},0);
+ var un=S.alerts.filter(function(x){return x.port===S.port&&x.aud.indexOf(S.role)>-1&&!x.ack[S.role]}).length;
+ var k=function(cls,v,l,d,sp,col){return '<div class="card kpi '+cls+'"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="d">'+d+'</div>'+spark(sp,col)+'</div>'};
+ return '<div class="grid4">'+k('',a.length,'Calls tracked','Approved SCNs at '+esc(P_().name.replace('Port of ','')),[3,4,4,6,5,7,6,8],'var(--blue)')+
+ k(m?'warn':'',m,'ETA moved over '+(S.thr/60)+' h','Against declared ETA',[1,1,2,1,3,2,2,m+1],'var(--warn)')+
+ (hasBerth()?k(c?'crit':'',c,'Berth conflicts','Predicted arrival inside occupancy',[0,1,1,0,2,2,1,c],'var(--crit)'):k('','n/a','Berth conflicts','Needs PMS data at this port',[1,1,1,1,1,1,1,1],'var(--muted)'))+
+ (hasBerth()?k('',fw(w)||'None','Predicted waiting','Sum across tracked calls',[9,8,9,7,6,6,5,w/60],'var(--accent)'):k('',un,'Alerts to acknowledge','For '+ROLES[S.role],[2,3,2,4,3,5,4,un],'var(--accent)'))+'</div>'}
+function attention(){var a=sortV(vis()).filter(function(v){return risk(v)!=='low'}).slice(0,4);
+ if(!a.length)return '<div class="attn"><div class="att"><div class="ic c-low chip">'+ic('check')+'</div><div><b>Nothing needs attention</b><span>Every call is on plan.</span></div></div></div>';
+ return '<div class="attn">'+a.map(function(v){var r=risk(v);return '<button class="att" data-act="open" data-id="'+v.id+'"><div class="ic '+(r==='high'?'c-high':'c-med')+'">'+ic(conflict(v)?'anchor':'clock',15)+'</div><div><b>'+esc(v.name)+'</b><span>'+esc(reasonShort(v))+'</span></div><span class="chip c-'+r+'" style="margin-left:auto">'+RL[r]+'</span></button>'}).join('')+'</div>'}
+function latest(){var a=S.alerts.filter(function(x){return x.port===S.port&&x.aud.indexOf(S.role)>-1}).slice(0,3);if(!a.length)return '';return '<div style="border-top:1px solid var(--line);margin:4px 12px 0;padding:10px 0 12px"><div class="lbl" style="margin-bottom:6px">Latest alerts</div>'+a.map(function(x){return '<div style="display:flex;gap:8px;align-items:baseline;padding:3px 0"><span class="mono cap">'+fm(x.time)+'</span><span style="flex:1;min-width:0">'+esc(x.t)+'</span><span class="chip c-'+(x.sev==='crit'?'high':x.sev==='warn'?'med':'blue')+'">'+(x.sev==='crit'?'Critical':x.sev==='warn'?'Warning':'Info')+'</span></div>'}).join('')+'</div>'}
+function table(){var a=sortV(vis()),f=S.filter;
+ if(f==='high')a=a.filter(function(v){return risk(v)==='high'});if(f==='conf')a=a.filter(conflict);if(f==='soon')a=a.filter(function(v){return v.pred-S.clock<240&&v.pred>=S.clock});
+ var pm=hasBerth(),ag=S.role!=='agent';
+ var rows=a.map(function(v){var r=risk(v);return '<tr class="'+(r==='high'?'sev':r==='med'?'sev2':'')+'" tabindex="0" data-act="open" data-id="'+v.id+'"><td class="vn"><b>'+esc(v.name)+'</b><span>'+esc(v.type)+'</span></td><td class="mono">'+v.scn+'</td><td class="mono">'+fm(v.decl)+'</td><td class="mono"><b>'+fm(v.pred)+'</b> <span class="cap">&plusmn;'+v.conf+'m</span></td><td>'+etaBar(v)+' <span class="mono cap">'+fd(delta(v))+'</span></td>'+
+  (pm?'<td class="mono">'+(v.berth||'<span class="cap">Not set</span>')+'</td><td class="mono">'+(v.berth?fm(v.free):'-')+'</td><td class="mono" style="color:'+(wait(v)>=120?'var(--crit)':'inherit')+'">'+fw(wait(v))+'</td>':'')+
+  '<td><span class="chip c-'+r+'">'+RL[r]+'</span></td><td>'+clr(v)+'</td>'+(ag?'<td class="cap">'+esc(v.agent)+'</td>':'')+'</tr>'}).join('');
+ return '<div class="card"><div class="ch"><h3>Port calls</h3><span class="r">Sorted by risk. Select a call for detail.</span></div><div class="tools">'+[['all','All'],['high','High risk'],['conf','Conflicts'],['soon','Arriving in 4 h']].map(function(x){return '<button class="pill '+(f===x[0]?'on':'')+'" data-act="filter" data-id="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><div class="tw"><table><thead><tr><th>Vessel</th><th>SCN</th><th>Declared</th><th>Predicted</th><th>Declared vs predicted</th>'+(pm?'<th>Berth</th><th>Berth free</th><th>Wait</th>':'')+'<th>Risk</th><th>Clearance</th>'+(ag?'<th>Agent</th>':'')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="11" class="cap" style="padding:20px">No calls match this filter.</td></tr>')+'</tbody></table></div></div>'}
+function viewTower(){var P=P_();
+ return '<div class="head"><div><h1 class="h1">Port Call Control Tower</h1><p class="sub">'+esc(P.name)+' · '+(ROLES[S.role])+(S.role==='agent'?' · '+AGENT+' vessels only':'')+'</p></div><div class="cap">Sample data, 04 Nov 2026</div></div>'+kpis()+
+ '<div class="row2"><div class="card map"><div class="ch"><h3>Approach and berths</h3><span class="r"><span class="live" style="display:inline-block;margin-right:6px"></span>Live position from AIS</span></div><div style="padding:8px 0 0">'+mapSvg()+'</div><div class="legend" style="padding-top:8px"><span><i style="background:var(--good)"></i>On plan</span><span><i style="background:var(--warn)"></i>Medium risk</span><span><i style="background:var(--crit)"></i>High risk</span><span>Select a vessel to open it</span></div></div><div class="card"><div class="ch"><h3>Needs attention</h3><span class="r">'+(sortV(vis()).filter(function(v){return risk(v)!=='low'}).length)+' calls</span></div>'+attention()+latest()+'</div></div>'+table()}
+/* detail drawer */
+function whyText(v){var t=[],P=P_();
+ if(v.dec&&v.dec.ok&&v.dec.opt!=='-')return 'Port Authority accepted: '+v.dec.title+'. The plan has been shared with the agent'+(P.caps.marine?', Marine Department':'')+(P.caps.pms?' and the terminal':'')+'.';
+ if(conflict(v)){t.push('Vessel is '+(delta(v)<=15?'on time':'late')+' (predicted '+fm(v.pred)+', declared '+fm(v.decl)+') but Berth '+v.berth+' is predicted free only at '+fm(v.free)+'.');if(P.caps.tos)t.push('Terminal reports 78% of discharge complete with 2 of 4 cranes working.');t.push('Expected wait: '+fw(wait(v))+'.')}
+ else if(Math.abs(delta(v))>=S.thr)t.push('Predicted ETA is '+fd(delta(v))+' against the declared time'+(v.cause?': '+v.cause:'')+'. Confidence window is &plusmn;'+v.conf+' minutes.');
+ else if(wait(v)>0)t.push('Berth '+v.berth+' is predicted free at '+fm(v.free)+'. Expected wait '+fw(wait(v))+'.');
+ else t.push('The vessel is tracking to its declared ETA and the berth is free on arrival.');
+ return t.join(' ')}
+function timeline(v){var P=P_(),a=[],past=S.clock>=v.pred;
+ a.push('<div><b>SCN approved</b><br><small>Port Authority</small></div>');
+ a.push('<div class="'+(v.cl.pan===2?'':'w')+'"><b>PAN '+(v.cl.pan===2?'approved':'with Customs')+'</b><br><small>Port Authority, then Customs</small></div>');
+ a.push('<div class="'+(past?'':'f')+'"><b>Pilot boarding point</b><br><small>'+(past?'Actual ':'Predicted ')+fm(v.pred)+' &plusmn;'+v.conf+' m · AIS</small></div>');
+ if(v.berth&&P.caps.pms)a.push('<div class="'+(conflict(v)?'x':'f')+'"><b>Berthing '+(conflict(v)?'planned '+fm(v.plan)+', blocked':'planned '+fm(Math.max(v.plan,v.free)))+'</b><br><small>Berth '+v.berth+' · PMS</small></div>');
+ if(v.berth&&P.caps.pms&&P.caps.tos)a.push('<div class="w"><b>Berth '+v.berth+' release</b><br><small>Predicted '+fm(v.free)+' · TOS cargo progress</small></div>');
+ a.push('<div class="f"><b>AC and DC</b><br><small>Filed by the agent as today</small></div>');return '<div class="tl">'+a.join('')+'</div>'}
+function drawer(){var v=g(P_(),S.sel);if(!v||!mine(v))return '';var r=risk(v),P=P_(),pa=S.role==='pa',pm=P.caps.pms,cl=v.cl;
+ var stp=function(n,x,l){return '<div class="stp '+(x===2?'ok':x===1?'pn':'')+'"><b>'+(x===2?ic('check',12):n)+'</b>'+l+'</div>'};
+ var opts='';
+ if(v.opts.length){opts=v.opts.map(function(o){var done=v.dec&&v.dec.ok&&v.dec.opt===o.id,rj=S.rejecting===v.id+o.id;
+  return '<div class="opt '+(o.rec&&!v.dec?'rec':'')+'"><div class="t"><span>'+o.id+'. '+esc(o.t)+'</span>'+(o.rec?'<span class="chip c-low">Recommended</span>':'')+(done?'<span class="chip c-blue">Accepted</span>':'')+'</div><div style="color:var(--muted)">'+esc(o.d)+'</div><div class="m"><span class="chip c-grey mono">Expected wait '+fw(o.wait)+'</span>'+(P.caps.marine?'<span class="chip c-grey">Pilot and tugs checked</span>':'')+'</div>'+
+  (v.dec?'':(rj?'<div class="m" style="align-items:center"><span class="cap">Reason:</span>'+['Berth reserved for another call','Navigational constraint','Cargo not compatible'].map(function(w){return '<button class="pill" data-act="rejdo" data-id="'+v.id+'" data-w="'+esc(w)+'">'+w+'</button>'}).join('')+'</div>':'<div><button class="btn pri" data-act="accept" data-id="'+v.id+'" data-o="'+o.id+'" '+(pa?'':'disabled title="Only the Port Authority can accept"')+'>Accept</button> <button class="btn" data-act="rej" data-id="'+v.id+'" data-o="'+o.id+'" '+(pa?'':'disabled')+'>Reject</button></div>'))+'</div>'}).join('')+(v.dec&&!v.dec.ok?'<div class="note">Rejected by the Port Authority: '+esc(v.dec.why)+'. Recorded for model improvement.</div>':'')+(pa?'':'<div class="note">Only a Port Authority user can accept or reject. You are signed in as '+ROLES[S.role]+'.</div>')}
+ else opts='<div class="note">No action needed. The module keeps tracking and will raise an option if this changes.</div>';
+ return '<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-label="'+esc(v.name)+'"><div class="dh"><div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 class="h1" style="font-size:18px">'+esc(v.name)+'</h2><span class="chip c-'+r+'">'+RL[r]+' risk</span></div><div class="cap" style="margin-top:2px">SCN '+v.scn+' · '+esc(v.type)+' · '+esc(v.agent)+'</div></div><button class="ibtn" data-act="close" aria-label="Close">'+ic('x',14)+'</button></div><div class="db">'+
+ '<div class="facts"><div class="fact"><div class="l">Declared ETA</div><div class="v">'+fm(v.decl)+'</div></div><div class="fact '+(Math.abs(delta(v))>=S.thr?'bad':'')+'"><div class="l">Predicted ETA</div><div class="v">'+fm(v.pred)+' <span class="cap">&plusmn;'+v.conf+'m</span></div></div>'+(pm?'<div class="fact"><div class="l">Berth</div><div class="v">'+(v.berth||'Not set')+'</div></div><div class="fact"><div class="l">Berth free</div><div class="v">'+(v.berth?fm(v.free):'-')+'</div></div><div class="fact '+(wait(v)>=120?'bad':'')+'"><div class="l">Expected wait</div><div class="v">'+fw(wait(v))+'</div></div>':'<div class="fact"><div class="l">Delta</div><div class="v">'+fd(delta(v))+'</div></div>')+'<div class="fact"><div class="l">Pilot station in</div><div class="v">'+(v.pred>S.clock?fw(v.pred-S.clock):'Arrived')+'</div></div></div>'+
+ '<div class="box"><h4>Why this call is flagged</h4><div>'+whyText(v)+'</div></div>'+
+ '<div class="box"><h4>Clearance status (read from MSW/PCS)</h4><div class="stepper">'+stp('1',cl.scn,'SCN')+'<div class="stl '+(cl.scn===2?'ok':'')+'"></div>'+stp('2',cl.pan,'PAN')+'<div class="stl '+(cl.pan===2?'ok':'')+'"></div>'+stp('3',cl.ac,'Arrival')+'<div class="stl"></div>'+stp('4',cl.dc,'Departure')+'</div></div>'+
+ '<div class="box"><h4>Predicted ETA over the last 12 hours</h4>'+etaChart(v)+'<div class="cap">Shaded band is the confidence window. It narrows as the vessel gets closer.</div></div>'+
+ '<div><div class="lbl" style="margin-bottom:6px">Recommended options · Port Authority decides</div><div style="display:flex;flex-direction:column;gap:8px">'+opts+'</div></div>'+
+ '<div class="box"><h4>Timeline</h4>'+timeline(v)+'</div></div></aside>'}
+/* berth planner */
+var T0=300,T1=1500;
+var X=function(t){return Math.max(0,Math.min(100,(t-T0)/(T1-T0)*100))};
+function viewBerth(){var P=P_(),rows='',ax='';
+ for(var h=5;h<=25;h+=2)ax+='<span style="left:'+X(h*60)+'%">'+fm(h*60)+'</span>';
+ var co=P.cobalt,cb=S.port==='sohar'?'B1':'B2',masked=S.role==='agent';
+ ['B1','B2','B3','B4','-'].forEach(function(b){var bars='';
+  if(b===cb&&co){bars+='<div class="bar2 b-conf" style="left:0;width:'+X(co.rel0)+'%"><b>'+(masked?'Occupied':'MV Sample Cobalt')+'</b><small>Alongside</small></div><div class="bar2 b-rel" style="left:'+X(co.rel0)+'%;width:'+(X(co.rel1)-X(co.rel0))+'%"><b>Release</b><small>'+fm(co.rel0)+' to '+fm(co.rel1)+'</small></div>'}
+  P.v.forEach(function(v){if((v.berth||'-')!==b)return;var s=v.dec&&v.dec.ok?Math.max(v.plan,v.free):v.plan,own=mine(v);if(!v.berth)s=v.pred+40;
+   var cls=v.dec&&v.dec.ok?'b-conf':'b-plan',lw=Math.max(X(s+v.ops)-X(s),3);
+   bars+='<button class="bar2 '+cls+'" data-act="open" data-id="'+v.id+'" style="left:'+X(s)+'%;width:'+lw+'%;'+(own?'':'opacity:.55')+'"><b>'+(own?esc(v.name.replace('MV Sample ','')):'Occupied')+'</b><small>'+fm(s)+' to '+fm(s+v.ops)+'</small></button>';
+   if(conflict(v)){bars+='<div class="bar2 b-bad" title="Planned before the berth is free" style="left:'+X(v.plan)+'%;width:'+(X(v.free)-X(v.plan))+'%"></div>'}});
+  if(S.prev){var pv=g(P,S.prev);if(pv){var o=pv.opts.filter(function(x){return x.rec&&x.apply.berth})[0];if(o&&o.apply.berth===b){var ss=Math.max(pv.plan,o.apply.free);bars+='<div class="bar2 b-sug" style="left:'+X(ss)+'%;width:'+(X(ss+pv.ops)-X(ss))+'%;top:9px"><b>Suggested: '+esc(pv.name.replace('MV Sample ',''))+'</b><small>'+fm(ss)+' to '+fm(ss+pv.ops)+'</small></div>'}}}
+  rows+='<div class="gr"><div class="lab">'+(b==='-'?'Unassigned':b)+'<small>'+(b==='-'?'No berth set':'Berth')+'</small></div><div class="tr">'+bars+'</div></div>'});
+ var cf=P.v.filter(function(v){return mine(v)&&conflict(v)}),pa=S.role==='pa';
+ var cl=cf.length?cf.map(function(v){var o=v.opts.filter(function(x){return x.rec})[0];return '<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip c-high">Conflict</span><b>'+esc(v.name)+'</b><span class="cap">planned on '+v.berth+' from '+fm(v.plan)+', berth free at '+fm(v.free)+'</span></div>'+(o?'<div style="margin:6px 0;color:var(--muted)">Suggested: '+esc(o.t)+'. Expected wait '+fw(o.wait)+'.</div><button class="btn dk" data-act="preview" data-id="'+v.id+'">'+(S.prev===v.id?'Hide preview':'Preview change')+'</button> <button class="btn pri" data-act="accept" data-id="'+v.id+'" data-o="'+o.id+'" '+(pa?'':'disabled title="Only the Port Authority can apply"')+'>Apply and notify</button>':'')+'</div>'}).join(''):'<div class="note" style="margin:12px">No berth conflicts. Every predicted arrival fits the berth plan.</div>';
+ return '<div class="head"><div><h1 class="h1">Berth Planner</h1><p class="sub">'+esc(P.name)+' · today 05:00 to 01:00 tomorrow</p></div><div class="cap">Confirmed occupancy comes from PMS. Predictions are styled differently.</div></div>'+
+ '<div class="card"><div class="gantt"><div class="gin"><div class="gh"><div></div><div class="ax">'+ax+'</div></div><div style="position:relative">'+rows+'<div style="position:absolute;left:70px;right:0;top:0;bottom:0;pointer-events:none"><div class="nowl" id="nowl" style="left:'+X(S.clock)+'%"></div></div></div></div></div>'+
+ '<div class="legend" style="padding-top:2px"><span><i style="background:var(--brand)"></i>Confirmed</span><span><i style="background:var(--blue)"></i>Planned</span><span><i style="background:var(--blue-soft);border:1px solid var(--blue)"></i>Predicted release</span><span><i style="background:var(--crit)"></i>Conflict window</span><span><i style="border:2px dashed var(--good);background:none"></i>Suggested move</span></div></div>'+
+ '<div class="card" style="margin-top:12px"><div class="ch"><h3>Conflicts</h3><span class="r">'+cf.length+' open</span></div><div class="confl">'+cl+'</div></div>'}
+/* alerts */
+function viewAlerts(){var a=S.alerts.filter(function(x){return x.port===S.port&&x.aud.indexOf(S.role)>-1}).filter(function(x){var v=g(P_(),x.vid);return !v||mine(v)});
+ var icn={crit:'warn',warn:'clock',info:'check'};
+ var rows=a.map(function(x){var done=x.ack[S.role],isMail=x.t.indexOf('Plan confirmed')===0;
+  return '<div class="al '+(done?'done':'')+'"><div class="ic '+x.sev+'">'+ic(icn[x.sev],16)+'</div><div class="b"><b>'+esc(x.t)+'</b><span>'+esc(x.d)+'</span><div class="cap mono" style="margin-top:2px">'+fm(x.time)+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'+(x.vid&&g(P_(),x.vid)?'<button class="btn" data-act="open" data-id="'+x.vid+'">Open</button>':'')+(isMail?'<button class="btn" data-act="mail" data-id="'+x.id+'">'+ic('mail',13)+' Email</button>':'')+(done?'<span class="chip c-grey">Acknowledged</span>':'<button class="btn dk" data-act="ack" data-id="'+x.id+'">Acknowledge</button>')+'</div></div>'}).join('');
+ return '<div class="head"><div><h1 class="h1">Alerts</h1><p class="sub">'+esc(P_().name)+' · for '+ROLES[S.role]+'</p></div><div class="cap">In-app and by email, as for approvals today.</div></div><div class="card">'+(rows||'<div class="note" style="margin:14px">No alerts for this role at this port.</div>')+'</div>'}
+function mailModal(){if(!S.mail)return '';var x=S.alerts.filter(function(a){return a.id===S.mail})[0];if(!x)return '';var v=g(PORTS[x.port],x.vid)||{agent:'Agent',name:'',scn:''};
+ return '<div class="modal" data-act="closemail"><div class="mail" role="dialog" aria-label="Email preview" onclick="event.stopPropagation()"><div class="mh"><b>To:</b> '+esc(v.agent)+'<br><b>Subject:</b> Adjusted plan · '+esc(v.name)+' · SCN '+v.scn+'</div><div class="mb"><div>'+esc(PORTS[x.port].name)+' has confirmed a revised plan for '+esc(v.name)+'.</div><div class="box"><b>'+esc(x.d)+'</b></div><div>Please acknowledge in PCS/MSW.</div><div class="cap">Sent by PortCall Intelligence on behalf of the Port Authority.</div><div><button class="btn dk" data-act="closemail">Close preview</button></div></div></div></div>'}
+/* settings */
+function viewSettings(){var P=P_(),pa=S.role==='pa';
+ var it=function(k,n,d,fixed){var on=fixed||P.caps[k];return '<div class="card int"><div class="t">'+ic('plug',16)+n+(fixed?'<span class="chip c-low" style="margin-left:auto">Connected</span>':'<button class="sw '+(on?'on':'')+'" role="switch" aria-checked="'+on+'" aria-label="'+n+'" data-act="cap" data-id="'+k+'" '+(pa?'':'disabled')+'></button>')+'</div><p>'+d+'</p><span class="chip '+(on?'c-low':'c-grey')+'" style="align-self:flex-start">'+(on?'Receiving data':'Not connected')+'</span></div>'};
+ var f=function(on,t,d){return '<div class="ft '+(on?'':'off')+'"><span class="chip '+(on?'c-low':'c-grey')+'">'+(on?'On':'Off')+'</span><div><b>'+t+'</b><div class="cap">'+d+'</div></div></div>'};
+ var tier=P.caps.pms?(P.caps.tos&&P.caps.marine?'Full operations':'ETA plus berth'):'ETA only';
+ return '<div class="head"><div><h1 class="h1">Port Settings</h1><p class="sub">'+esc(P.name)+' · what is connected decides what the port can use</p></div><span class="chip c-blue" style="font-size:12px;padding:3px 12px">Capability: '+tier+'</span></div>'+
+ '<div class="sgrid">'+it('x','MSW/PCS','Vessel master, SCN, PAN, AC, DC and approvals. System of record.',1)+it('x','AIS provider','Live position, speed and heading for arrival prediction.',1)+it('x','Weather and tide','Marine conditions that limit arrival and movement.',1)+it('pms','Port Management System','Actual movements, berth schedule and occupancy.')+it('tos','Terminal Operating System','Cargo progress and expected handling completion.')+it('marine','Marine, pilotage and tug systems','Pilot and tug assignments and movement windows.')+'</div>'+
+ '<div class="card" style="margin-bottom:12px"><div class="ch"><h3>Features available at this port</h3><span class="r">Switch an integration above to see this change</span></div><div class="feat">'+f(1,'Predicted ETA and delay risk','From MSW/PCS, AIS and weather')+f(1,'Control Tower and alerts','Always on')+f(P.caps.pms,'Berth conflicts and Berth Planner','Needs PMS')+f(P.caps.pms&&P.caps.tos,'Berth release forecast','Needs PMS and TOS')+f(P.caps.marine,'Pilot and tug conflict checks','Needs marine systems')+f(P.caps.pms,'Departure and congestion prediction','Needs PMS')+'</div></div>'+
+ '<div class="card"><div class="ch"><h3>Alert rules</h3></div><div style="padding:12px 14px 16px;max-width:520px"><label for="thr" class="lbl">ETA change threshold</label><div style="display:flex;gap:12px;align-items:center;margin-top:6px"><input id="thr" type="range" min="60" max="240" step="30" value="'+S.thr+'" data-act="thr" '+(pa?'':'disabled')+'><b class="mono" id="thrv" style="min-width:48px">'+(S.thr/60)+' h</b></div><div class="cap" style="margin-top:6px">A prediction that moves this far from the declared ETA counts as a material change and turns the call high risk. Default to be agreed with the pilot port.</div>'+(pa?'':'<div class="note" style="margin-top:8px">Only the Port Admin and Port Authority can change settings.</div>')+'</div></div>'}
+/* ---------- shell ---------- */
+function shell(){var P=P_(),un=S.alerts.filter(function(x){return x.port===S.port&&x.aud.indexOf(S.role)>-1&&!x.ack[S.role]}).length;
+ var nav=function(id,l,icn,dis,cnt){return '<button class="nav '+(S.view===id?'on':'')+'" data-act="view" data-id="'+id+'" '+(dis?'disabled title="Needs PMS data at this port"':'')+'>'+ic(icn,17)+l+(cnt?'<span class="cnt">'+cnt+'</span>':'')+'</button>'};
+ var seg=function(act,obj,cur){return '<div class="seg" role="group">'+Object.keys(obj).map(function(k){return '<button class="'+(cur===k?'on':'')+'" data-act="'+act+'" data-id="'+k+'">'+(typeof obj[k]==='string'?obj[k]:obj[k].name.replace('Port of ',''))+'</button>'}).join('')+'</div>'};
+ var body=S.view==='berth'&&hasBerth()?viewBerth():S.view==='alerts'?viewAlerts():S.view==='settings'?viewSettings():viewTower();
+ return '<nav class="rail" aria-label="Main">'+'<div class="brand">'+LOGO+'<div><b>PortCall Intelligence</b><small>on ICP · PCS/MSW</small></div></div><div class="sec">Intelligence</div>'+nav('tower','Control Tower','tower')+nav('berth','Berth Planner','berth',!hasBerth())+nav('alerts','Alerts','bell',false,un)+'<div class="sec">Admin</div>'+nav('settings','Port Settings','gear')+'<div class="foot">Prototype with sample data. Integrations are proposed, not confirmed.</div></nav>'+
+ '<div class="main"><header class="bar"><span class="lbl">Community</span>'+seg('port',PORTS,S.port)+'<span class="lbl" style="margin-left:6px">Signed in as</span>'+seg('role',ROLES,S.role)+'<span class="sp"></span><div class="clock" aria-label="Simulated clock"><span class="live"></span><span class="t" id="clk">'+fm(S.clock)+'</span><button class="ibtn pri" id="pp" data-act="play" aria-label="Play or pause simulation">'+ic(S.playing?'pause':'play',13)+'<span>'+(S.playing?'Pause':'Run day')+'</span></button><button class="ibtn" data-act="step" aria-label="Jump one hour">+1 h</button></div><button class="ibtn" data-act="theme" aria-label="Toggle theme">'+ic('sun',14)+'</button></header><main class="canvas" id="cv">'+body+'</main></div>'+drawer()+mailModal()}
+function render(){var cv=$('#cv'),sc=cv?cv.scrollTop:0,db=$('.db'),ds=db?db.scrollTop:0;
+ $('#app').innerHTML=shell();var c2=$('#cv');if(c2)c2.scrollTop=sc;var d2=$('.db');if(d2)d2.scrollTop=ds;renderToast()}
+function renderToast(){var t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.className=S.toast?'toast':'';t.hidden=!S.toast;t.textContent=S.toast}
+function live(){var c=$('#clk');if(c)c.textContent=fm(S.clock);var l=$('#vl');if(l)l.innerHTML=mapLayer();var n=$('#nowl');if(n)n.style.left=X(S.clock)+'%'}
+/* ---------- events ---------- */
+var tm=null;
+function tick(){S.clock=Math.min(1380,S.clock+S.speed/2);var ch=false;
+ Object.keys(PORTS).forEach(function(k){var P=PORTS[k];(P.events||[]).forEach(function(e,i){if(S.clock>=e.t&&!P.fired[i]){P.fired[i]=1;S._ek=k;e.run(P);S._ek=null;ch=true}});
+  P.v.forEach(function(v){var key=k+v.id;if(S.clock>=v.pred&&!S.done[key]){S.done[key]=1;if(S.clock-v.pred<90&&!(v.dec&&v.dec.opt==='-')){var late=Math.round(v.pred-(v.orig.pred));S._ek=k;alert('info','Arrived: '+v.name,'Actual arrival at the pilot boarding point '+fm(v.pred)+'. Berth '+(v.berth&&PORTS[k].caps.pms?v.berth:'to be assigned')+'.',['pa','agent','marine'],v.id,k);S._ek=null;ch=true}}})});
+ if(S.clock>=1380){S.playing=false;ch=true}
+ if(ch)render();else live();}
+function setPlay(on){S.playing=on;clearInterval(tm);if(on)tm=setInterval(tick,500);render()}
+document.addEventListener('click',function(e){var t=e.target.closest('[data-act]');if(!t||t.tagName==='INPUT')return;var a=t.dataset.act,id=t.dataset.id,P=P_();
+ if(a==='close'){S.sel=null;S.rejecting=null;render()}
+ else if(a==='open'){S.sel=id;render()}
+ else if(a==='port'){S.port=id;S.sel=null;S.prev=null;if(S.view==='berth'&&!hasBerth())S.view='tower';render()}
+ else if(a==='role'){S.role=id;S.sel=null;render()}
+ else if(a==='view'){S.view=id;S.sel=null;render()}
+ else if(a==='filter'){S.filter=id;render()}
+ else if(a==='play'){setPlay(!S.playing)}
+ else if(a==='step'){S.clock=Math.min(1380,S.clock+60);var P2=PORTS;tick2()}
+ else if(a==='theme'){var dk=document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dk?'light':'dark';render()}
+ else if(a==='accept'){accept(g(P,id),t.dataset.o)}
+ else if(a==='rej'){S.rejecting=id+t.dataset.o;render()}
+ else if(a==='rejdo'){reject(g(P,id),t.dataset.w)}
+ else if(a==='preview'){S.prev=S.prev===id?null:id;render()}
+ else if(a==='ack'){S.alerts.forEach(function(x){if(String(x.id)===id)x.ack[S.role]=1});render()}
+ else if(a==='mail'){S.mail=+id;render()}
+ else if(a==='closemail'){S.mail=null;render()}
+ else if(a==='cap'){P.caps[id]=!P.caps[id];render()}});
+function tick2(){var was=S.speed;S.speed=0;tick();S.speed=was}
+document.addEventListener('input',function(e){if(e.target.id==='thr'){S.thr=+e.target.value;var v=$('#thrv');if(v)v.textContent=(S.thr/60)+' h'}});
+document.addEventListener('change',function(e){if(e.target.id==='thr')render()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(S.sel||S.mail)){S.sel=null;S.mail=null;render()}if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-act],g[data-open]')){e.preventDefault();S.sel=e.target.dataset.id||e.target.dataset.open;render()}});
+document.addEventListener('click',function(e){var m=e.target.closest('g[data-open]');if(m){S.sel=m.dataset.open;render()}});
+/* aurora starts confirmed */
+(function(){var a=g(PORTS.sohar,'aurora');a.dec={ok:true,opt:'-',title:'Plan confirmed',by:'Port Authority',at:300};var o=g(PORTS.sohar,'orion');o.dec={ok:true,opt:'-',title:'Plan confirmed',by:'Port Authority',at:300};['sohar','salalah'].forEach(function(k){PORTS[k].caps={pms:true,tos:true,marine:true}});
+ var s2=g(PORTS.salalah,'s2');s2.dec={ok:true,opt:'-',title:'Plan confirmed',by:'Port Authority',at:300}})();
+render();
+})();
+</script>
+
+</body>
+</html>

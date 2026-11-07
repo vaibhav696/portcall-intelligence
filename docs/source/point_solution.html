@@ -1,0 +1,222 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PortCall Intelligence Point Solution</title><link rel="stylesheet" href="style.css"></head><body><!-- ============ PAGE 1 ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h1>PortCall Intelligence: Point Solution Design</h1>
+<p class="lead">This note describes how PortCall Intelligence works inside the ICP platform, who uses it, how a port call moves through it and what each screen looks like. Screens are proposed designs with sample data, shown for discussion.</p>
+
+<h2>1. Where It Sits in the Platform</h2>
+<p>PortCall Intelligence is a new module inside PCS/MSW, not a separate product. It follows the platform's existing hierarchy: the tenant is Oman, each port is a community, and stakeholders sit at tenant level within each community. A user sees only the port calls of the community selected in the community switcher, and a shipping agent sees only its own vessels.</p>
+<p>A port call enters the module only after its Ship Call Number (SCN) is approved by the Port Authority. From then on the module reads the call's declared ETA and clearance status from MSW/PCS, adds live and operational data, and shows the result in the screens below. MSW/PCS remains the system of record for SCN, PAN, AC and DC and for their approvals.</p>
+<div class="flow" style="margin:8px 0 6px">
+<div class="box"><b>EXISTING MSW/PCS</b>Vessel registration, SCN, PAN, AC, DC, approvals</div><div class="arr">→</div>
+<div class="box"><b>INTEGRATION AND EVENTS</b>AIS, PMS, TOS, marine and tug systems, weather</div><div class="arr">→</div>
+<div class="box"><b>PORTCALL INTELLIGENCE</b>ETA, delay risk, berth conflicts, recommendations</div><div class="arr">→</div>
+<div class="box out"><b>PCS/MSW SCREENS</b>Control Tower, call detail, berth planner, alerts</div></div>
+
+<h2>2. Users and What They Do</h2>
+<table><tr><th>User</th><th>What They See</th><th>What They Can Do</th></tr>
+<tr><td>Port Authority</td><td>All calls in their port: declared and predicted ETAs, berth availability, conflicts</td><td>Accept or reject a recommendation, confirm the berth plan, publish an adjusted arrival window</td></tr>
+<tr><td>Marine Department</td><td>Predicted pilot boarding times, pilot and tug assignments, nautical-service conflicts</td><td>Review conflicts, confirm or adjust movement windows</td></tr>
+<tr><td>Terminal Operator</td><td>Calls assigned to its berths, expected berth release, cargo completion forecast</td><td>Update expected handling completion, acknowledge alerts</td></tr>
+<tr><td>Shipping Agent</td><td>Only its own vessels: predicted ETA, risk, alerts, adjusted arrival window</td><td>Acknowledge alerts, update declared ETA through the existing MSW flow</td></tr>
+<tr><td>Port Admin</td><td>Module settings for the port, integration status</td><td>Switch features on, set alert thresholds and recipients</td></tr></table>
+
+<h2>3. What the Module Does for a Port Call</h2>
+<ol class="num">
+<li><b>Tracks every approved call.</b> Each call shows declared ETA, predicted ETA and a delay risk of Low, Medium or High.</li>
+<li><b>Checks the berth.</b> It compares the predicted arrival with when the berth will really be free, using the port and terminal systems.</li>
+<li><b>Raises a conflict early.</b> If the vessel would have to wait, or if the pilot and tug plan no longer fits, the call is flagged.</li>
+<li><b>Recommends options.</b> The module lists feasible options, ranked by expected waiting time, with the constraints it checked.</li>
+<li><b>Keeps people in control.</b> The Port Authority accepts or rejects a recommendation. Only an accepted plan is shared with agents, marine and terminals.</li>
+<li><b>Learns from actuals.</b> Actual arrival, berthing and departure milestones are compared with predictions to track accuracy.</li></ol>
+<div class="note">All figures, vessel names and times in the screens are sample data created for this note. Default thresholds are marked [TBC] and are to be set with the pilot port.</div>
+<div class="foot"><span>| Confidential</span><span>1</span></div></div>
+
+<!-- ============ PAGE 2 ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">4. End-to-End Process Flow</h2>
+<p>The flow below follows one port call, from SCN approval to departure. Numbers match the steps in the table underneath.</p>
+<div class="lane hd"><div class="n" style="background:#F2F4F8;color:#081F4B">ACTOR</div><div>SCN APPROVED</div><div>PREDICT</div><div>DETECT</div><div>DECIDE</div><div>EXECUTE AND LEARN</div></div>
+<div class="lane"><div class="n">Shipping Agent</div><div class="st"><i>1</i>Submits SCN and PAN with declared ETA</div><div></div><div></div><div class="st"><i>7</i>Receives adjusted arrival window and acknowledges</div><div class="st"><i>9</i>Arrives; AC and DC filed as today</div></div>
+<div class="lane"><div class="n">Port Authority (MSW/PCS)</div><div class="st"><i>2</i>Approves SCN; call enters the Control Tower</div><div></div><div></div><div class="st"><i>6</i>Reviews options; accepts or rejects</div><div></div></div>
+<div class="lane"><div class="n">PortCall Intelligence</div><div></div><div class="st e"><i>3</i>Predicts ETA from AIS, history and weather</div><div class="st e"><i>4</i>Compares with berth release; flags conflict</div><div class="st e"><i>5</i>Ranks feasible options with constraints</div><div class="st e"><i>10</i>Compares actuals with predictions</div></div>
+<div class="lane"><div class="n">Marine and Terminal</div><div></div><div class="st"><i>3a</i>Terminal shares cargo progress; marine shares pilot and tug plan</div><div></div><div class="st"><i>8</i>Receive confirmed plan and alerts</div><div class="st"><i>9a</i>Berthing and cargo operations as confirmed</div></div>
+<div style="height:6px"></div>
+<table><tr><th>Step</th><th>What Happens</th><th>Data Used</th></tr>
+<tr><td>1 to 2</td><td>Agent submits SCN and PAN. The Port Authority approves the SCN and the call is created in the module. No separate registration is needed.</td><td>MSW/PCS</td></tr>
+<tr><td>3</td><td>The module predicts arrival at the pilot boarding point and, where data allows, at the berth. It refreshes as new positions arrive.</td><td>AIS, weather and tide, history</td></tr>
+<tr><td>4</td><td>It compares the predicted arrival with the predicted release of the planned berth and with pilot and tug availability.</td><td>PMS, TOS, marine systems</td></tr>
+<tr><td>5 to 6</td><td>If a conflict or material delay is found, the module lists options. The Port Authority decides.</td><td>All of the above</td></tr>
+<tr><td>7 to 8</td><td>Only the accepted plan is shared. Agents, marine and terminal users are notified in-app and by email.</td><td>Notification service</td></tr>
+<tr><td>9 to 10</td><td>Actual milestones come back from PMS and AIS and are stored against the prediction, so accuracy is measured on every call.</td><td>PMS, AIS</td></tr></table>
+
+<h2>5. What Works at Each Port</h2>
+<p>Features depend on which systems are connected at that port. This is held as configuration on the port, the same way the platform already treats whether a port has a PMS integration, so no flow needs port-specific logic.</p>
+<table><tr><th>Port Setup</th><th>Available</th><th>Not Yet Available</th></tr>
+<tr><td>MSW/PCS and AIS only (for example a port without PMS)</td><td>Predicted ETA at pilot boarding point, delay risk, Control Tower, alerts to agents and port</td><td>Berth conflicts, berth release forecast, berth planner</td></tr>
+<tr><td>Plus PMS</td><td>All of the above, plus berth occupancy, berth conflicts and berth planner</td><td>Cargo completion forecast</td></tr>
+<tr><td>Plus TOS, marine and tug systems</td><td>Full set: berth release forecast, nautical-service conflicts, departure and congestion prediction</td><td>None</td></tr></table>
+<div class="foot"><span>| Confidential</span><span>2</span></div></div>
+
+<!-- ============ PAGE 3 : Control Tower ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">6. Screen 1: Port Call Control Tower</h2>
+<p>The home screen of the module. One list of every approved call at the selected port, sorted by risk, so the planner sees first what needs attention.</p>
+<div class="app">
+<div class="top"><b>ICP  |  PCS/MSW</b><span>Oman <span class="sw">Port of Sohar ▾</span> &nbsp; Port Authority user</span></div>
+<div class="body"><div class="nav"><div class="h">MSW</div><div>Dashboard</div><div>Vessel</div><div>SCN</div><div>PAN</div><div>AC</div><div>DC</div><div class="h">INTELLIGENCE</div><div class="on">Control Tower</div><div>Berth Planner</div><div>Alerts</div><div>Settings</div></div>
+<div class="main"><h5>Port Call Control Tower</h5>
+<div class="tiles"><div class="tile"><div class="v">14</div><div class="l">Calls, next 48 hours</div></div><div class="tile o"><div class="v">3</div><div class="l">ETA moved by more than 2 h</div></div><div class="tile r"><div class="v">2</div><div class="l">Berth conflicts</div></div><div class="tile"><div class="v">5</div><div class="l">Alerts to acknowledge</div></div></div>
+<div class="filters"><span class="a">All</span><span>High risk</span><span>Conflicts</span><span>Arriving today</span><span>Berth ▾</span><span>Terminal ▾</span><span>Agent ▾</span></div>
+<table class="m"><tr><th>Vessel</th><th>SCN</th><th>Declared ETA</th><th>Predicted ETA</th><th>Berth</th><th>Berth Free</th><th>Expected Wait</th><th>Risk</th><th>Clearance</th></tr>
+<tr class="hl"><td>MV Sample Meridian</td><td>2026/0412</td><td>04 Nov 08:00</td><td>07:50 (±25m)</td><td>B1</td><td class="bad">14:00</td><td class="bad">6 h 10 m</td><td><span class="chip high">High</span></td><td>SCN ✓ PAN ✓</td></tr>
+<tr class="hl"><td>MV Sample Pearl</td><td>2026/0418</td><td>04 Nov 18:00</td><td class="bad">22:30 (±40m)</td><td>Not set</td><td>-</td><td>-</td><td><span class="chip high">High</span></td><td>SCN ✓ PAN ⏳</td></tr>
+<tr><td>MV Sample Horizon</td><td>2026/0409</td><td>04 Nov 11:30</td><td>12:15 (±20m)</td><td>B4</td><td>12:00</td><td>0 h 15 m</td><td><span class="chip med">Medium</span></td><td>SCN ✓ PAN ✓</td></tr>
+<tr><td>MV Sample Aurora</td><td>2026/0401</td><td>04 Nov 06:30</td><td>06:15 (±15m)</td><td>B2</td><td>06:00</td><td>None</td><td><span class="chip low">Low</span></td><td>SCN ✓ PAN ✓</td></tr>
+<tr><td>MV Sample Orion</td><td>2026/0421</td><td>04 Nov 15:00</td><td>15:05 (±15m)</td><td>B3</td><td>15:00</td><td>None</td><td><span class="chip low">Low</span></td><td>SCN ✓ PAN ✓</td></tr></table>
+<p class="legend" style="margin-top:4px">Risk reflects delay in arrival, waiting for the berth and pilot or tug fit. Click a row to open the call. Data shown is sample data.</p>
+</div></div></div>
+
+<h3>How the screen behaves</h3>
+<table><tr><th>Element</th><th>Behaviour</th></tr>
+<tr><td>Community switcher</td><td>Same switcher as the rest of PCS/MSW. Changing the port reloads the list for that port only.</td></tr>
+<tr><td>Declared and predicted ETA</td><td>Declared ETA comes from the approved SCN and PAN. Predicted ETA shows a confidence window and refreshes as new positions arrive. A change beyond the threshold (default 2 hours [TBC]) counts as a material change.</td></tr>
+<tr><td>Berth and wait</td><td>Shown only for ports with PMS data. Expected wait is predicted arrival to berth free time.</td></tr>
+<tr><td>Risk</td><td>High: conflict or material delay. Medium: wait under 1 hour or ETA drift under the threshold. Low: on plan. Cut-offs are set in Settings [TBC].</td></tr>
+<tr><td>Clearance</td><td>Reads the status of SCN, PAN (Port Authority, then Customs), AC and DC from MSW/PCS. The module never changes these.</td></tr>
+<tr><td>Agent view</td><td>The same screen, limited to the agent's own vessels, without berth and other vessels' data.</td></tr></table>
+<div class="foot"><span>| Confidential</span><span>3</span></div></div>
+
+<!-- ============ PAGE 4 : Call detail ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">7. Screen 2: Port Call Detail and Recommendations</h2>
+<p>Opened from the Control Tower. It explains why a call is flagged, shows the call's timeline, and lists the options the Port Authority can accept.</p>
+<div class="app">
+<div class="top"><b>ICP  |  PCS/MSW</b><span>Oman <span class="sw">Port of Sohar ▾</span> &nbsp; Port Authority user</span></div>
+<div class="body"><div class="nav"><div class="h">MSW</div><div>Dashboard</div><div>Vessel</div><div>SCN</div><div>PAN</div><div>AC</div><div>DC</div><div class="h">INTELLIGENCE</div><div class="on">Control Tower</div><div>Berth Planner</div><div>Alerts</div><div>Settings</div></div>
+<div class="main"><h5>MV Sample Meridian &nbsp;<span class="chip high">High risk</span> &nbsp;<span style="font-weight:400;font-size:7.4pt;color:#585858">SCN 2026/0412 &nbsp;·&nbsp; Agent: Sample Agency &nbsp;·&nbsp; Planned berth B1</span></h5>
+<div class="two">
+<div>
+<div class="panel"><b>Why this call is flagged</b><br>Vessel is on time (predicted 07:50, declared 08:00) but Berth B1 is predicted free only at 14:00. Terminal reports 78% of discharge complete with 2 of 4 cranes working. Expected wait: 6 h 10 m.</div>
+<div class="panel"><b>Timeline</b><div class="tl" style="margin-top:4px">
+<div><b>SCN approved</b> · Port Authority · 02 Nov 16:20</div>
+<div><b>PAN approved</b> · Port Authority, Customs · 03 Nov 09:05</div>
+<div><b>Pilot boarding point</b> · predicted 07:50 ±25 m (AIS, speed 12.4 kn)</div>
+<div class="x"><b>Berthing planned 08:30</b> · blocked, B1 occupied until 14:00</div>
+<div class="w"><b>Berth B1 release</b> · predicted 14:00 (TOS, 78% discharged)</div>
+<div class="f"><b>AC and DC</b> · pending, filed by agent as today</div></div></div>
+</div>
+<div>
+<div class="panel" style="background:#F2F4F8"><b>Recommended options</b> <span style="color:#585858">(Port Authority decides)</span></div>
+<div class="opt rec"><b>A. Reassign to Berth B3</b> <span class="chip low">Recommended</span><br>B3 is free 07:00 to 15:00. Expected wait 0 h 40 m. Pilot and two tugs available at 08:30. Cargo type fits B3.<br><span class="btn p">Accept</span><span class="btn s">Reject</span></div>
+<div class="opt"><b>B. Hold at anchorage for B1</b><br>Berthing at 14:00. Expected wait 6 h 10 m. No change to the berth plan.<br><span class="btn s">Accept</span><span class="btn s">Reject</span></div>
+<div class="opt"><b>C. Share adjusted arrival window</b><br>Ask agent to arrive between 13:30 and 14:00. Needs the agent's acknowledgement and a navigational check.<br><span class="btn s">Accept</span><span class="btn s">Reject</span></div>
+<div class="panel"><b>Constraints checked:</b> berth length and draught, cargo type, pilot and tug availability, tide window. Last updated 07:12.</div>
+</div></div>
+</div></div></div>
+
+<h3>How the screen behaves</h3>
+<table><tr><th>Element</th><th>Behaviour</th></tr>
+<tr><td>Why flagged</td><td>A plain-language reason for every flag, so a planner can trust and challenge it. It names the data behind it, such as AIS or TOS.</td></tr>
+<tr><td>Timeline</td><td>Combines approval milestones from MSW/PCS with predicted and actual milestones. A milestone changes from predicted to actual when the source system confirms it.</td></tr>
+<tr><td>Options</td><td>Up to three options, ranked by expected waiting time. An option that breaks a constraint is not shown, and the check that failed is listed.</td></tr>
+<tr><td>Accept or reject</td><td>Only a Port Authority user can accept. Accepting records who, when and which option. Rejecting needs a reason, which feeds later improvement.</td></tr>
+<tr><td>After acceptance</td><td>The plan is shared with the agent, the terminal and the Marine Department as an alert. The berth itself is still confirmed in the port's own system, so the module never overrides it.</td></tr>
+<tr><td>Audit</td><td>Every prediction, recommendation and decision is kept with its inputs, for review.</td></tr></table>
+<div class="foot"><span>| Confidential</span><span>4</span></div></div>
+
+<!-- ============ PAGE 5 : Berth planner ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">8. Screen 3: Berth Planner</h2>
+<p>A timeline of berths for the next 24 to 48 hours. It shows where predicted arrivals collide with berth occupancy, and lets the Port Authority test a change before confirming it. Available at ports with PMS data.</p>
+<div class="app">
+<div class="top"><b>ICP  |  PCS/MSW</b><span>Oman <span class="sw">Port of Sohar ▾</span> &nbsp; Port Authority user</span></div>
+<div class="body"><div class="nav"><div class="h">MSW</div><div>Dashboard</div><div>Vessel</div><div>SCN</div><div>PAN</div><div>AC</div><div>DC</div><div class="h">INTELLIGENCE</div><div>Control Tower</div><div class="on">Berth Planner</div><div>Alerts</div><div>Settings</div></div>
+<div class="main"><h5>Berth Planner &nbsp;<span style="font-weight:400;font-size:7.4pt;color:#585858">04 Nov 2026 · Terminal: all</span></h5>
+<div class="gantt">
+<div class="gh"><div></div><div class="t"><span>06:00</span><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span></div></div>
+<div class="gr"><div class="lab">B1</div><div class="tr"><div class="bar d" style="left:0;width:37.5%">MV Sample Cobalt (alongside)</div><div class="bar p" style="left:37.5%;width:12.5%">release 12:00 to 14:00</div><div class="bar c" style="left:15.6%;width:40.6%;top:auto;height:9px;bottom:0;padding:0"></div></div></div>
+<div class="gr"><div class="lab">B2</div><div class="tr"><div class="bar d" style="left:0;width:50%">MV Sample Aurora</div></div></div>
+<div class="gr"><div class="lab">B3</div><div class="tr"><div class="bar s" style="left:15.6%;width:40.6%">Suggested: Meridian</div><div class="bar" style="left:56.25%;width:43.75%">MV Sample Orion</div></div></div>
+<div class="gr"><div class="lab">B4</div><div class="tr"><div class="bar" style="left:39.1%;width:48.4%">MV Sample Horizon (predicted 12:15)</div></div></div>
+<div style="font-size:6.8pt;color:#585858;margin:4px 0 0"><span style="display:inline-block;width:10px;height:7px;background:#081F4B"></span> Confirmed &nbsp;<span style="display:inline-block;width:10px;height:7px;background:#2F6DB5"></span> Planned &nbsp;<span style="display:inline-block;width:10px;height:7px;background:#B7CBE8"></span> Predicted release &nbsp;<span style="display:inline-block;width:10px;height:7px;background:#C62828"></span> Conflict (Meridian planned on B1 from 08:30) &nbsp;<span style="display:inline-block;width:10px;height:7px;border:1px dashed #2E7D32"></span> Suggested move</div>
+</div>
+<div class="two" style="margin-top:6px"><div class="panel"><b>Conflict on B1.</b> Meridian is planned from 08:30 but Cobalt is predicted to leave between 12:00 and 14:00.</div><div class="panel"><b>Suggested change.</b> Move Meridian to B3, 08:30 to 15:00. <span class="btn p">Preview</span><span class="btn s">Send to port system</span></div></div>
+</div></div></div>
+
+<h3>How the screen behaves</h3>
+<table><tr><th>Element</th><th>Behaviour</th></tr>
+<tr><td>Timeline</td><td>Confirmed occupancy comes from PMS. Planned and predicted bars are produced by the module and are clearly styled differently, so nobody mistakes a prediction for a confirmed berth.</td></tr>
+<tr><td>Predicted release</td><td>Shown as a range, from the terminal's cargo progress and equipment. The range narrows as handling completes.</td></tr>
+<tr><td>Conflict</td><td>Raised when a planned or predicted arrival falls inside an occupied period, or when a pilot or tug cannot be at the vessel in time.</td></tr>
+<tr><td>Preview</td><td>Shows the effect of a move on every other call on that berth, such as new waits, before anything is sent.</td></tr>
+<tr><td>Confirming</td><td>The final berth decision is made by the port stakeholders in the port's own system. The module records the decision and alerts the people affected.</td></tr>
+<tr><td>Not available</td><td>For a port without PMS data this screen is hidden and the Control Tower shows ETA and risk only (see section 5).</td></tr></table>
+<div class="foot"><span>| Confidential</span><span>5</span></div></div>
+
+<!-- ============ PAGE 6 : Alerts + Settings ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">9. Screen 4: Alerts and Notifications</h2>
+<p>Alerts go to the right people when something material changes. They appear in the app and are also sent by email, as the platform already does for approvals.</p>
+<div class="two">
+<div class="app" style="margin:4px 0"><div class="top"><b>Alerts</b><span>Port of Sohar</span></div><div class="main" style="padding:7px 9px">
+<div class="alert"><b>Berth conflict · MV Sample Meridian</b><br>Berth B1 free at 14:00, vessel arrives 07:50. Options ready. <span class="btn s">Open</span></div>
+<div class="alert m"><b>ETA changed · MV Sample Pearl</b><br>Predicted ETA moved from 18:00 to 22:30 (weather). <span class="btn s">Acknowledge</span></div>
+<div class="alert i"><b>Plan confirmed · MV Sample Aurora</b><br>Berth B2 at 06:30, pilot boarding 06:15. <span class="btn s">Acknowledge</span></div></div></div>
+<div class="mail" style="margin:4px 0"><div class="h"><b>To:</b> Sample Agency (agent) &nbsp;<br><b>Subject:</b> Adjusted arrival window · MV Sample Meridian · SCN 2026/0412</div><div class="b">Port of Sohar has confirmed a revised berth plan for MV Sample Meridian.<br><br><b>New berth:</b> B3<br><b>Pilot boarding:</b> 07:50 to 08:15<br><br>Please acknowledge in PCS/MSW.<br><br><span style="color:#8a8a8a">Sent by PortCall Intelligence on behalf of the Port Authority.</span></div></div></div>
+<table><tr><th>Alert</th><th>Triggered When</th><th>Sent To</th></tr>
+<tr><td>ETA changed</td><td>Predicted ETA moves beyond the threshold (default 2 h [TBC])</td><td>Agent, Port Authority, Marine Department</td></tr>
+<tr><td>Berth conflict</td><td>Predicted arrival falls inside berth occupancy</td><td>Port Authority, Terminal Operator</td></tr>
+<tr><td>Nautical-service conflict</td><td>Pilot or tug not available in the movement window</td><td>Marine Department, Port Authority</td></tr>
+<tr><td>Plan confirmed</td><td>Port Authority accepts an option</td><td>Agent, Marine Department, Terminal Operator</td></tr>
+<tr><td>Departure or congestion risk</td><td>Berth release later than planned, queue building</td><td>Port Authority, Terminal Operator</td></tr></table>
+
+<h2>10. Screen 5: Port Settings</h2>
+<p>Used by the Port Admin to switch the module on for a port and to control what triggers alerts. It also shows which integrations are connected, which decides the features available (section 5).</p>
+<div class="app"><div class="top"><b>Settings · Port Call Intelligence</b><span>Port of Sohar</span></div><div class="main" style="padding:8px 10px"><div class="two">
+<div><b style="color:#081F4B">Integrations</b>
+<table class="m"><tr><th>System</th><th>Status</th></tr>
+<tr><td>MSW/PCS</td><td><span class="ok">Connected</span></td></tr><tr><td>AIS provider</td><td><span class="ok">Connected</span></td></tr><tr><td>PMS</td><td><span class="ok">Connected</span></td></tr><tr><td>TOS</td><td><span class="bad">Not connected</span></td></tr><tr><td>Marine and tug systems</td><td><span class="bad">Not connected</span></td></tr><tr><td>Weather and tide</td><td><span class="ok">Connected</span></td></tr></table></div>
+<div><b style="color:#081F4B">Alert rules</b>
+<table class="m"><tr><td>ETA change threshold</td><td>2 h [TBC]</td></tr><tr><td>Medium risk wait</td><td>Over 1 h [TBC]</td></tr><tr><td>Berth conflict alerts</td><td><span class="toggle"></span></td></tr><tr><td>Email notifications</td><td><span class="toggle"></span></td></tr><tr><td>Agent alerts</td><td><span class="toggle"></span></td></tr><tr><td>Berth Planner</td><td><span class="toggle"></span></td></tr></table></div></div></div></div>
+<div class="foot"><span>| Confidential</span><span>6</span></div></div>
+
+<!-- ============ PAGE 7 : rules, data, decisions ============ -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">11. Data and Integration Detail</h2>
+<table><tr><th>Source</th><th>Events and Data the Module Needs</th><th>Used For</th></tr>
+<tr><td>MSW/PCS</td><td>SCN approved, PAN status, AC and DC status, declared ETA/ETD, vessel master, IMO</td><td>Create the call, read readiness</td></tr>
+<tr><td>AIS provider</td><td>Position, speed, heading, history</td><td>Predicted arrival</td></tr>
+<tr><td>PMS</td><td>Berth schedule, occupancy, actual berthing and departure</td><td>Berth availability, actuals</td></tr>
+<tr><td>TOS</td><td>Cargo progress, equipment status, expected handling completion</td><td>Berth release forecast</td></tr>
+<tr><td>Marine and tug systems</td><td>Pilot and tug assignments, movement windows</td><td>Nautical-service conflicts</td></tr>
+<tr><td>Weather and tide</td><td>Weather, tides, marine restrictions</td><td>Arrival and movement limits</td></tr></table>
+<p class="src">External integrations are proposed requirements, not confirmed connections. Ownership of data, API availability and licensing must be confirmed during feasibility.</p>
+
+<h2>12. Rules the Design Follows</h2>
+<table><tr><th>Rule</th><th>What It Means</th></tr>
+<tr><td>MSW/PCS stays the record</td><td>The module reads SCN, PAN, AC and DC and never changes their status or approvals.</td></tr>
+<tr><td>People decide</td><td>Predictions and options are recommendations. Only the Port Authority accepts, and the berth is confirmed in the port's own system.</td></tr>
+<tr><td>Community isolation</td><td>Each port's data stays in its community. A user sees only the port selected, and an agent sees only its own vessels.</td></tr>
+<tr><td>Configuration, not code</td><td>Features follow the systems connected at each port and the settings of the Port Admin.</td></tr>
+<tr><td>Explain every flag</td><td>Every risk and recommendation shows its reason and the data behind it.</td></tr>
+<tr><td>Measure itself</td><td>Predictions are compared with actual milestones on every call, so ETA accuracy, avoidable waiting and turnaround can be tracked.</td></tr></table>
+
+<h2>13. What the Feasibility Assessment Must Confirm</h2>
+<table><tr><th>Question</th><th>Why It Matters</th><th>Owner</th></tr>
+<tr><td>Which pilot port and terminal?</td><td>Decides which systems must be integrated first</td><td>[TBC]</td></tr>
+<tr><td>Does the port have PMS and TOS APIs, and who owns the data?</td><td>Decides whether berth planning is possible in the pilot</td><td>[TBC]</td></tr>
+<tr><td>Which AIS provider, and at what licence cost?</td><td>Drives prediction quality and running cost</td><td>[TBC]</td></tr>
+<tr><td>Is historical movement data available, and for how long?</td><td>Needed to train and test ETA accuracy</td><td>[TBC]</td></tr>
+<tr><td>What ETA threshold and risk cut-offs does the port want?</td><td>Sets how often users are alerted</td><td>[TBC]</td></tr>
+<tr><td>Who confirms a berth change in the port's system today?</td><td>Defines the hand-off after a recommendation is accepted</td><td>[TBC]</td></tr>
+</table>
+
+<div class="foot"><span>| Confidential</span><span>7</span></div></div>
+</body></html>

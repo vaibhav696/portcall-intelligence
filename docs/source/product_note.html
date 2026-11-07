@@ -1,0 +1,171 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PortCall Intelligence</title>
+<style>
+@page{size:8.5in 11in;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Roboto,sans-serif;color:#202020;font-size:9.6pt;line-height:1.38}
+.page{width:8.5in;height:11in;padding:0.42in 0.62in 0.75in;position:relative;page-break-after:always;overflow:hidden}
+.page:last-child{page-break-after:auto}
+.logo{height:0.5in;display:block}
+.toprule{border-top:2.2px solid #EB4A26;margin:7px 0 12px}
+h1{font-size:17pt;color:#081F4B;margin:0 0 8px;font-weight:700}
+h2{font-size:12.5pt;color:#081F4B;margin:12px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #EB4A26;font-weight:700}
+h3{font-size:10.5pt;color:#EB4A26;margin:8px 0 4px;font-weight:700}
+p{margin:0 0 6px}
+table{width:100%;border-collapse:collapse;margin:4px 0 6px;font-size:8.8pt}
+th{background:#081F4B;color:#fff;text-align:left;padding:4px 7px;font-weight:700}
+td{border:1px solid #C9CDD6;padding:4px 7px;vertical-align:middle}
+td:first-child{font-weight:700;color:#081F4B;background:#F2F4F8;width:25%}
+.flow{display:flex;align-items:stretch;gap:8px;margin:6px 0}
+.box{background:#D6E4F5;padding:7px 9px;text-align:center;flex:1;font-size:8.6pt;display:flex;flex-direction:column;justify-content:center}
+.box b{color:#2F6DB5;font-size:8.6pt;letter-spacing:.3px}
+.box.out{background:#081F4B;color:#fff}.box.out b{color:#fff}
+.arr{align-self:center;color:#2F6DB5;font-size:14pt}
+.band{background:#2F6DB5;color:#fff;text-align:center;padding:6px 10px;margin:4px 0 7px;font-size:8.6pt}
+.band b{display:block;font-size:9.4pt}
+.foot{position:absolute;left:0.62in;right:0.62in;bottom:0.3in;border-top:2.2px solid #EB4A26;padding-top:4px;font-size:8.5pt;color:#8a8a8a;display:flex;justify-content:space-between}
+.note{background:#FCF0D9;padding:6px 9px;font-size:8.6pt;margin:6px 0}
+table.w td:first-child{width:38%;white-space:nowrap}
+.src{font-size:7.8pt;color:#585858}
+/* architecture diagram */
+.arch{display:grid;grid-template-columns:1.25fr .22fr 1.15fr .22fr 1.2fr;gap:0;margin:6px 0 4px;align-items:stretch}
+.col h4{margin:0 0 4px;font-size:7.8pt;letter-spacing:1.4px;color:#EB4A26;font-weight:700}
+.s{background:#F2F4F8;border:1px solid #C9CDD6;padding:4px 7px;margin-bottom:4px;font-size:8pt;line-height:1.25}
+.s b{display:block;color:#081F4B;font-size:8.6pt}
+.s.k{background:#D6E4F5}
+.mid{display:flex;flex-direction:column;gap:6px}
+.int{background:#1E3A6E;color:#fff;padding:7px 9px;font-size:8.2pt}
+.int b{display:block;font-size:9pt}
+.eng{background:#081F4B;color:#fff;padding:9px 11px;flex:1;font-size:8.6pt}
+.eng .t{font-size:7.8pt;letter-spacing:1.4px;color:#76CBFF;font-weight:700}
+.eng .n{font-size:11pt;font-weight:700;margin:1px 0 7px}
+.eng div.c{padding:3px 0;border-top:1px solid #2c4a80;color:#B6E3FF}
+.vline{align-self:center;text-align:center;color:#2F6DB5;font-size:16pt}
+.out2{display:flex;flex-direction:column;gap:6px}
+.ui{background:#D6E4F5;padding:7px 9px;font-size:8.2pt}
+.ui b{display:block;color:#081F4B;font-size:9pt}
+.stk{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.stk div{background:#F2F4F8;border:1px solid #C9CDD6;padding:5px 6px;text-align:center;font-weight:700;color:#081F4B;font-size:8.2pt}
+.kpis{display:flex;gap:6px;margin:4px 0 6px}
+.kpi{flex:1;background:#081F4B;color:#fff;padding:6px 8px;text-align:left}
+.kpi .v{font-size:15pt;font-weight:700;line-height:1.1}.kpi .l{font-size:7.6pt;color:#B6E3FF}
+ul{margin:2px 0 4px;padding-left:16px}li{margin-bottom:2px}
+.ref{font-size:7.8pt;color:#585858}
+.mark{display:flex;align-items:center;gap:8px;height:0.5in}.mark span{font-weight:700;font-size:12.5pt;color:#081F4B;letter-spacing:.2px}
+</style></head><body>
+
+<!-- PAGE 1 -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h1>PortCall Intelligence: Predictive ETA and Port Call Optimisation</h1>
+
+<h2>1. The Problem</h2>
+<p>A port call is a chain of dependent activities: the vessel arrives, a berth is free, a pilot and tugs are available, cargo operations finish and the vessel departs. Shipping agents declare an expected arrival time, while port authorities and terminal operators coordinate the berths, pilots, tugs and cargo work around it. When one activity changes, the whole schedule can change with it.</p>
+<p>Declared arrival times move because of weather, vessel speed, congestion or the delay of the previous vessel. Without a shared, predictive view, each stakeholder revises its own plan and the changes are coordinated manually, usually after the schedule is already disrupted. For example, a vessel is expected at 08:00 but its berth is free only at 14:00 because the previous vessel's cargo work is late. Early visibility lets the port arrange another berth, revise the movement schedule or share an adjusted arrival window, within operational and navigational constraints.</p>
+<table><tr><th>Friction Zone</th><th>What It Means in Practice</th></tr>
+<tr><td>Arrival Uncertainty</td><td>Declared ETAs can differ significantly from the actual arrival time of the vessel.</td></tr>
+<tr><td>Berth Scheduling Conflicts</td><td>A delayed departure disrupts every berth allocation that follows it.</td></tr>
+<tr><td>Resource Coordination</td><td>Pilots, tugs and terminal resources must be re-synchronised each time a vessel schedule changes.</td></tr>
+<tr><td>Limited Downstream Visibility</td><td>Stakeholders cannot see how one delayed vessel will affect other port calls.</td></tr>
+<tr><td>Reactive Decisions</td><td>Potential delays are addressed after the schedule has been disrupted, not before.</td></tr></table>
+<p class="src">These are industry-level problems to validate at the pilot port. They are not measured claims of current inefficiency across Oman.</p>
+
+<h2>2. The Opportunity in Oman</h2>
+<p>Oman's port network, including Sohar, Salalah and Duqm, is handling more traffic every year. The existing Maritime Single Window (MSW) and Port Community System (PCS) already digitise vessel registration, Ship Call Numbers, pre-arrival notifications and clearances. The next step is to extend this into operational decision support.</p>
+<div class="kpis">
+<div class="kpi"><div class="v">13,000+</div><div class="l">vessel calls, full year 2025</div></div>
+<div class="kpi"><div class="v">11,000+</div><div class="l">vessel calls, Jan to Aug 2026</div></div>
+<div class="kpi"><div class="v">27.9%</div><div class="l">vessel-call growth, Jan to Aug 2026, year on year</div></div>
+<div class="kpi"><div class="v">4M+ TEU</div><div class="l">container throughput, Jan to Aug 2026</div></div>
+<div class="kpi"><div class="v">~146M t</div><div class="l">cargo throughput, Jan to Aug 2026</div></div></div>
+<p class="src">Source: Oman Ministry of Transport, Communications and Information Technology. Figures cover Omani seaports and, for vessel calls, offshore marine terminals; they are network totals, not individual-port volumes.</p>
+
+<h2>3. What PortCall Intelligence Is</h2>
+<p>PortCall Intelligence is an AI-powered predictive ETA and port call optimisation layer that sits alongside the existing MSW business services on the ICP platform. It combines approved PCS/MSW transactions, live vessel movements and operational schedules to predict disruptions early, and returns its results as dashboards, recommendations and alerts inside the workflows stakeholders already use.</p>
+<div class="flow">
+<div class="box"><b>INPUT</b><i>MSW/PCS transactions, vessel tracking, port, terminal, marine and weather data</i></div><div class="arr">→</div>
+<div class="box"><b>PORTCALL INTELLIGENCE ENGINE</b>Predict ETA and delay risk<br>+ Check berth availability<br><i>(then recommend and alert)</i></div><div class="arr">→</div>
+<div class="box out"><b>OUTPUT</b><i>Predicted ETA, berth conflicts and alerts, in PCS/MSW dashboards</i></div></div>
+<div class="band"><b>AUTHORISED PEOPLE STAY IN CONTROL</b>Predictions give recommendations and alerts. Port stakeholders keep the decision on confirmed berths and vessel movements.</div>
+<div class="foot"><span>| Confidential</span><span>1</span></div>
+</div>
+
+<!-- PAGE 2 -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">4. System Architecture and Integrations</h2>
+<p>The engine takes data from the existing MSW/PCS and from external operational systems through an integration and event layer, and returns its outputs to the PCS/MSW dashboards and notifications. MSW/PCS remains the system of record.</p>
+<div class="arch">
+<div class="col"><h4>SOURCE SYSTEMS</h4>
+<div class="s k"><b>Existing MSW/PCS</b>Vessel master, IMO, SCN, declared ETA/ETD, e-PAN, AC/DC status</div>
+<div class="s"><b>AIS / Vessel Tracking Provider</b>Live position, speed, heading, history</div>
+<div class="s"><b>Port Management System (PMS)</b>Actual movements, berth schedules, occupancy</div>
+<div class="s"><b>Terminal Operating System (TOS)</b>Cargo progress, equipment, handling completion</div>
+<div class="s"><b>Marine, Pilotage and Tug Systems</b>Resource availability, assignments, movement windows</div>
+<div class="s"><b>Weather and Tidal Providers</b>Weather, tides, marine conditions</div></div>
+<div class="vline">→</div>
+<div class="col"><h4>INTELLIGENCE LAYER</h4><div class="mid" style="height:calc(100% - 16px)">
+<div class="int"><b>Integration and Event Processing</b>Connects the sources and turns movements into events</div>
+<div class="vline" style="margin:-3px 0">↓</div>
+<div class="eng"><div class="t">NEW</div><div class="n">PortCall Intelligence Engine</div>
+<div class="c">Predictive vessel ETA</div><div class="c">Delay risk</div><div class="c">Berth availability and conflicts</div><div class="c">Departure and congestion prediction</div><div class="c">Optimisation recommendations</div></div></div></div>
+<div class="vline">→</div>
+<div class="col"><h4>PCS/MSW EXPERIENCE</h4><div class="out2">
+<div class="ui"><b>Dashboards, Workflows, Notifications</b>Port Call Control Tower: declared and predicted ETAs, milestones and readiness in one view</div>
+<div class="vline" style="margin:-3px 0">↓</div>
+<div class="stk"><div>Port Authority</div><div>Marine Department</div><div>Terminal Operator</div><div>Shipping Agent</div></div></div></div>
+</div>
+<div class="note">External integrations are proposed requirements, not confirmed connections. Data ownership, API availability and commercial licensing will be assessed during feasibility.</div>
+
+<h3 style="margin-top:4px">How each source is used</h3>
+<table class="w"><tr><th>Source System</th><th>How It Is Used</th></tr>
+<tr><td>Existing MSW/PCS</td><td>Identify the vessel call and its administrative readiness</td></tr>
+<tr><td>AIS / Vessel Tracking (Lloyd's, Kpler)</td><td>Predict vessel arrival</td></tr>
+<tr><td>Port Management System</td><td>Calculate operational ETA and berth availability</td></tr>
+<tr><td>Terminal Operating System</td><td>Predict cargo completion and berth release</td></tr>
+<tr><td>Marine, Pilotage and Tug Systems</td><td>Identify nautical-service scheduling conflicts</td></tr>
+<tr><td>Weather and Tidal Providers</td><td>Account for operational and navigational restrictions</td></tr></table>
+
+<h2>5. Product Capabilities</h2>
+<table><tr><th>Capability</th><th>What It Does</th></tr>
+<tr><td>Predictive Vessel ETA</td><td>Forecasts arrival at the pilot boarding point and, where data allows, the berth.</td></tr>
+<tr><td>Port Call Control Tower</td><td>One view of calls, declared and predicted ETAs, milestones and readiness.</td></tr>
+<tr><td>Berth Planning Intelligence</td><td>Detects arrival and berth conflicts and recommends alternatives.</td></tr>
+<tr><td>Departure and Congestion Prediction</td><td>Forecasts berth release, vessel departure and potential congestion.</td></tr>
+<tr><td>Proactive Coordination</td><td>Alerts agents, port authorities, marine and terminals to material changes.</td></tr></table>
+<div class="foot"><span>| Confidential</span><span>2</span></div>
+</div>
+
+<!-- PAGE 3 -->
+<div class="page">
+<div class="mark"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#EB4A26"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="#fff"/><path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>PortCall Intelligence</span></div><div class="toprule"></div>
+<h2 style="margin-top:0">6. Who Benefits</h2>
+<table><tr><th>Stakeholder</th><th>Today</th><th>With PortCall Intelligence</th></tr>
+<tr><td>Shipping Agent</td><td>Declares an ETA, then revises it and informs others by hand as conditions change.</td><td>Sees a predicted ETA and delay risk, and receives alerts on material schedule changes.</td></tr>
+<tr><td>Port Authority</td><td>Coordinates berths against declared times that may no longer hold.</td><td>Sees berth conflicts early and gets feasible alternatives to choose from.</td></tr>
+<tr><td>Marine Department</td><td>Aligns pilots and tugs to schedules that keep moving.</td><td>Sees shifting movement windows sooner and plans nautical services against them.</td></tr>
+<tr><td>Terminal Operator</td><td>Learns of arrival and berth changes late in the call.</td><td>Sees expected berth release and arrival changes and plans cargo operations against them.</td></tr>
+</table>
+
+<h2>7. Business Impact</h2>
+<table><tr><th>Value</th><th>Expected Business Impact</th></tr>
+<tr><td>Reduced Avoidable Waiting</td><td>Vessel and berth scheduling conflicts are identified earlier.</td></tr>
+<tr><td>Improved Turnaround</td><td>Arrival, cargo operations and departure are better coordinated.</td></tr>
+<tr><td>Better Resource Utilisation</td><td>Berths, pilots and tugs are scheduled with more information.</td></tr>
+<tr><td>Schedule Reliability</td><td>Arrival and departure visibility is more accurate.</td></tr>
+<tr><td>Less Manual Coordination</td><td>Shared information and proactive alerts replace repeated manual follow-up.</td></tr>
+<tr><td>Additional PCS Value</td><td>New predictive intelligence and optimisation capabilities for ports and terminals.</td></tr></table>
+<div class="kpis" style="margin-top:8px"><div class="kpi" style="flex:.8"><div class="v" style="font-size:24pt">550</div><div class="l">vessel-hours of potential time saved</div></div>
+<div class="kpi" style="flex:2.2;background:#E8F2FC;color:#202020"><b style="color:#081F4B">Illustration, not a forecast.</b> If 10% of a reference base of 11,000 calls saw a 30-minute reduction in avoidable waiting, the saving would be 550 vessel-hours. Actual savings depend on the number of eligible calls, current waiting patterns and the share of delays that planning can influence.</div></div>
+
+<h2>8. Proposed First Step</h2>
+<p>We request approval for a product and technical feasibility assessment at one selected port and terminal. The initial delivery objective is a Predictive Port Call Control Tower integrated with MSW/PCS; advanced berth and resource optimisation follows validation.</p>
+<table><tr><th>Assessment Area</th><th>What It Will Establish</th></tr>
+<tr><td>Data Availability</td><td>Vessel movement, berth schedule and historical operational data at the pilot port.</td></tr>
+<tr><td>Integration Feasibility</td><td>Whether AIS, PMS and terminal systems can be integrated with MSW/PCS.</td></tr>
+<tr><td>Predictive Accuracy</td><td>Initial ETA accuracy against actual arrival milestones.</td></tr>
+<tr><td>Operational Value</td><td>The value of shared visibility, delay alerts and berth-conflict detection.</td></tr></table>
+<p>The pilot will measure ETA accuracy, avoidable waiting time, vessel turnaround, berth utilisation and the effect of operational interventions. The expected outcome is a validated product opportunity, an implementation scope and a business case for scaling across the port network.</p>
+<p class="ref"><b>References:</b> Oman Ministry of Transport, Port Activity January to August 2026; Oman Ministry of Transport, Transport and Logistics Statistics 2021 to 2025; DCSA Port Call Standard 2.0; IMO, Maritime Single Window.</p>
+<div class="foot"><span>| Confidential</span><span>3</span></div>
+</div>
+</body></html>
