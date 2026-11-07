@@ -1,0 +1,87 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from './client'
+import type { Alert, Call, CallDetail, Port, Positions, Schedule, Summary } from './types'
+import { useSession } from '../lib/session'
+
+const LIVE = 5_000 // the worker refreshes predictions every few seconds
+
+export function usePorts() {
+  const { role } = useSession()
+  return useQuery({ queryKey: ['ports'], queryFn: () => api<Port[]>('/ports', role), staleTime: 30_000 })
+}
+
+export function useCurrentPort(): Port | undefined {
+  const { port } = useSession()
+  return usePorts().data?.find((p) => p.code === port)
+}
+
+export function useSummary() {
+  const { port, role } = useSession()
+  return useQuery({ queryKey: ['summary', port, role], queryFn: () => api<Summary>(`/ports/${port}/summary`, role), refetchInterval: LIVE })
+}
+
+export function useCalls() {
+  const { port, role } = useSession()
+  return useQuery({ queryKey: ['calls', port, role], queryFn: () => api<Call[]>(`/ports/${port}/calls`, role), refetchInterval: LIVE })
+}
+
+export function useCall(id: number) {
+  const { role } = useSession()
+  return useQuery({ queryKey: ['call', id, role], queryFn: () => api<CallDetail>(`/calls/${id}`, role), refetchInterval: LIVE })
+}
+
+export function usePositions() {
+  const { port, role } = useSession()
+  return useQuery({ queryKey: ['positions', port, role], queryFn: () => api<Positions>(`/ports/${port}/positions`, role), refetchInterval: LIVE })
+}
+
+export function useSchedule(enabled: boolean) {
+  const { port, role } = useSession()
+  return useQuery({ queryKey: ['schedule', port, role], queryFn: () => api<Schedule>(`/ports/${port}/schedule`, role), refetchInterval: LIVE, enabled })
+}
+
+export function useAlerts() {
+  const { port, role } = useSession()
+  return useQuery({ queryKey: ['alerts', port, role], queryFn: () => api<Alert[]>(`/ports/${port}/alerts`, role), refetchInterval: LIVE })
+}
+
+function useInvalidate() {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries()
+}
+
+export function useDecide(callId: number) {
+  const { role } = useSession()
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (body: { option_key: string; accept: boolean; reason?: string }) =>
+      api<CallDetail>(`/calls/${callId}/decisions`, role, { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useAck() {
+  const { role } = useSession()
+  const invalidate = useInvalidate()
+  return useMutation({ mutationFn: (id: number) => api<void>(`/alerts/${id}/ack`, role, { method: 'POST' }), onSuccess: invalidate })
+}
+
+export function useSetIntegration() {
+  const { port, role } = useSession()
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ system, enabled }: { system: string; enabled: boolean }) =>
+      api<Port>(`/ports/${port}/integrations/${system}`, role, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetThreshold() {
+  const { port, role } = useSession()
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (minutes: number) =>
+      api<Port>(`/ports/${port}`, role, { method: 'PATCH', body: JSON.stringify({ eta_threshold_minutes: minutes }) }),
+    onSuccess: invalidate,
+  })
+}

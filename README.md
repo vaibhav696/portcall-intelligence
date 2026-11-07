@@ -1,38 +1,66 @@
 # PortCall Intelligence
 
-A predictive ETA and port-call optimisation layer for a Maritime Single Window (MSW) / Port Community System (PCS). It combines approved port-call transactions with vessel tracking, port, terminal, marine and weather data to predict arrival, spot berth conflicts early and recommend options. Port Authority users keep the final decision.
+Predictive ETA and port-call optimisation for a Maritime Single Window (MSW) / Port Community System (PCS). It combines approved port calls with AIS vessel positions and port operations data to predict arrival, find berth conflicts early and recommend options. The Port Authority makes the final decision; MSW/PCS stays the system of record.
 
-All vessel names, times and figures in this repository are sample data. External integrations are proposed requirements, not confirmed connections.
+All vessel names, identifiers, coordinates and times in this repository are sample data. Integrations other than the sample AIS replay are proposed, not connected.
 
-## What is here
+**Stack:** Python 3.11 (FastAPI, SQLAlchemy, pyais) · PostgreSQL 16 + PostGIS · React + TypeScript on the IBM Carbon Design System · MapLibre GL JS. Full reasoning, licences and the data model are in [docs/architecture.md](docs/architecture.md); decision records are in [docs/adr](docs/adr/README.md).
 
-| Folder | Contents |
+## Run it
+
+Needs Docker.
+
+```bash
+docker compose up --build
+```
+
+- Web app: http://localhost:8080
+- API and its OpenAPI docs: http://localhost:8090/docs
+
+The demo opens at 05:30 port time and runs ten times faster than real time, so vessels move, predictions converge and alerts arrive while you watch. Use the **Community** and **Signed in as** menus to switch port and role. To restart the scenario:
+
+```bash
+docker compose exec api python -m portcall.seed --reset
+```
+
+## Develop locally
+
+Backend (from `services/portcall`):
+
+```bash
+uv venv .venv && uv pip install -e ".[dev]"
+docker compose up -d db
+.venv/bin/python -m portcall.migrate && .venv/bin/python -m portcall.seed
+.venv/bin/uvicorn portcall.api.main:app --reload --port 8090
+.venv/bin/python -m portcall.ingest        # in a second terminal
+.venv/bin/python -m pytest                  # unit tests, plus API tests when the database is up
+```
+
+Frontend (from `apps/web`):
+
+```bash
+npm install
+npm run dev      # http://localhost:5173, proxies /api to :8090
+npm run build
+```
+
+Configuration is through `PORTCALL_*` environment variables; see [.env.example](.env.example).
+
+## What the app does
+
+- **Control Tower**: live map of approaching vessels, summary tiles, the calls that need attention and a searchable, filterable call table.
+- **Call detail**: why a call is flagged, how the predicted ETA has moved, clearance status read from MSW/PCS, the timeline, and ranked options the Port Authority can accept or reject (with a reason).
+- **Berth Planner**: berth timeline with confirmed and planned occupancy, the terminal's release forecast and conflict windows.
+- **Alerts**: role-based alerts with acknowledgement.
+- **Port Settings**: which systems are connected at the port, which features that enables, and the ETA change threshold. A port without PMS (Duqm in the demo) gets ETA and risk only.
+
+## Repository
+
+| Path | Contents |
 |---|---|
-| `prototype/` | Clickable UI prototype in one HTML file. Open `index.html` in a browser; no build or server needed. |
-| `docs/` | Product note (3 pages) and point solution design (7 pages) as PDF. HTML sources are in `docs/source/`. |
-| `deck/` | 3-slide summary deck (`.pptx` and `.pdf`) and the script that builds it. |
-
-## Prototype walkthrough
-
-- **Control Tower**: approach map with live vessel positions, KPI tiles, the calls that need attention and the full call list sorted by risk.
-- **Call detail**: select a vessel or row to see why it is flagged, clearance status, the predicted ETA trend and the recommended options. The Port Authority can accept or reject an option.
-- **Berth Planner**: berth timeline with conflict windows and a preview of the suggested move.
-- **Alerts**: role-based alerts, acknowledgement and the email an agent would receive.
-- **Port Settings**: switch integrations on or off to see which features each port can use, and set the ETA change threshold.
-- **Run day**: advances a simulated clock so vessels move and scripted events fire.
-- Use the community and role switchers in the top bar to see the port and user views. Ports without PMS data (Duqm in the demo) get ETA and risk only.
-
-## Rebuilding the documents
-
-PDFs are printed from the HTML sources with headless Chrome:
-
-```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --no-pdf-header-footer \
-  --print-to-pdf=docs/PortCall_Intelligence_Point_Solution.pdf "file://$PWD/docs/source/point_solution.html"
-```
-
-The deck needs Node with `pptxgenjs`, `react`, `react-dom`, `react-icons` and `sharp` installed, and the Roboto font for a faithful render:
-
-```bash
-cd deck && node build.js PortCall_Intelligence_Deck.pptx
-```
+| `apps/web/` | React web app |
+| `services/portcall/` | Python service: AIS ingestion, ETA and berth logic, API, tests |
+| `db/migrations/` | SQL schema |
+| `data/sample/` | Sample AIS feed (real AIVDM sentences) |
+| `docs/` | Architecture, decision records, product note, point solution and deck |
+| `prototype/` | Earlier single-file concept prototype |

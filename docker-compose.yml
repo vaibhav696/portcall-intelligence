@@ -1,0 +1,53 @@
+# Local stack: database, API, AIS ingestion worker and web app.
+#   docker compose up --build
+# Web: http://localhost:8080   API docs: http://localhost:8090/docs
+name: portcall
+
+x-service: &service
+  build:
+    context: .
+    dockerfile: services/portcall/Dockerfile
+  environment:
+    PORTCALL_DATABASE_URL: postgresql+psycopg://portcall:portcall@db:5432/portcall
+    PORTCALL_DEMO_SPEED: ${PORTCALL_DEMO_SPEED:-10}
+    PORTCALL_AIS_SOURCE: ${PORTCALL_AIS_SOURCE:-replay}
+    PORTCALL_AISSTREAM_API_KEY: ${PORTCALL_AISSTREAM_API_KEY:-}
+
+services:
+  db:
+    image: postgis/postgis:16-3.4   # amd64 image; runs under emulation on Apple silicon
+    environment:
+      POSTGRES_USER: portcall
+      POSTGRES_PASSWORD: portcall
+      POSTGRES_DB: portcall
+    ports: ["55432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portcall -h 127.0.0.1"]
+      interval: 3s
+      retries: 30
+
+  api:
+    <<: *service
+    command: sh -c "python -m portcall.migrate && python -m portcall.seed && uvicorn portcall.api.main:app --host 0.0.0.0 --port 8090"
+    ports: ["8090:8090"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/api/health')"]
+      interval: 3s
+      retries: 40
+
+  worker:
+    <<: *service
+    command: python -m portcall.ingest
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: apps/web
+    ports: ["8080:80"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
