@@ -8,16 +8,18 @@ All vessel names, identifiers, coordinates and times in this repository are samp
 
 ## Run it
 
-Needs Docker.
+Needs Docker Desktop running. Run every `docker compose` command from this folder (the one with `docker-compose.yml`).
 
 ```bash
-docker compose up --build
+docker compose up --build   # first time, or after code changes
+docker compose up -d        # later starts; reuses the built images
+docker compose down         # stop
 ```
 
 - Web app: http://localhost:8080
 - API and its OpenAPI docs: http://localhost:8090/docs
 
-The demo opens at 05:30 port time and runs ten times faster than real time, so vessels move, predictions converge and alerts arrive while you watch. Use the **Community** and **Signed in as** menus to switch port and role. To restart the scenario:
+The demo opens at 05:30 port time and runs ten times faster than real time, so vessels move, predictions converge and alerts arrive while you watch. Use the **Community** and **Signed in as** menus to switch port and role. When the stack starts after the demo day is over, the scenario reloads by itself. To restart it at any time:
 
 ```bash
 docker compose exec api python -m portcall.seed --reset

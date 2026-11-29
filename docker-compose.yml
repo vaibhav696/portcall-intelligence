@@ -29,7 +29,7 @@ services:
 
   api:
     <<: *service
-    command: sh -c "python -m portcall.migrate && python -m portcall.seed && uvicorn portcall.api.main:app --host 0.0.0.0 --port 8090"
+    command: sh -c "python -m portcall.migrate && python -m portcall.seed --if-stale && uvicorn portcall.api.main:app --host 0.0.0.0 --port 8090"
     ports: ["8090:8090"]
     depends_on:
       db: { condition: service_healthy }

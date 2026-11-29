@@ -7,7 +7,6 @@ predictions, call status and alerts.
 """
 import asyncio
 import time
-from datetime import timedelta
 
 from sqlalchemy import insert, select
 
@@ -26,14 +25,25 @@ def _store(s, batch: list[dict]) -> None:
         s.execute(insert(AisPosition), batch)
 
 
+def _replay_for(s) -> tuple[ReplaySource, object]:
+    a = clock.anchor(s)
+    day = clock.now(s).astimezone(LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    if a is not None:
+        day = a.scenario_anchor.astimezone(LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    return ReplaySource(settings.sample_feed, day), (a.real_anchor if a else None)
+
+
 def run_replay() -> None:
     with session_scope() as s:
-        now = clock.now(s)
-    day = now.astimezone(LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
-    src = ReplaySource(settings.sample_feed, day)
+        src, started = _replay_for(s)
     print(f"replaying {len(src.lines)} feed lines from {settings.sample_feed.name}")
     while True:
         with session_scope() as s:
+            a = clock.anchor(s)
+            if a is not None and a.real_anchor != started:
+                # The scenario was reset by `portcall.seed --reset`: start the feed again.
+                src, started = _replay_for(s)
+                print("demo clock reset, replaying the feed from the start")
             batch = list(src.due(clock.now(s)))
             _store(s, batch)
             service.refresh(s)

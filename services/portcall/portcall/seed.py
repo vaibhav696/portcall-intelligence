@@ -1,7 +1,8 @@
 """Load the demo scenario into an empty database and start the demo clock.
 
-    python -m portcall.seed           # only if no ports exist
-    python -m portcall.seed --reset   # wipe module data and reload
+    python -m portcall.seed             # only if no ports exist
+    python -m portcall.seed --reset     # wipe module data and reload
+    python -m portcall.seed --if-stale  # reload when empty or the demo day is over
 """
 import sys
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,7 @@ from portcall.domain.planning import LOCAL_TZ
 from portcall.models import Berth, Port, PortCall, PortIntegration, SimClock, Vessel
 from portcall.scenario import CALLS, DAY_START_MINUTE, PORTS
 
+STALE_AFTER = timedelta(hours=20)  # scenario time; the demo day runs 05:30 to about 01:00
 TABLES = "alert_ack, alert, decision, eta_prediction, ais_position, port_call, vessel, berth, port_integration, port, sim_clock"
 
 
@@ -30,6 +32,13 @@ def at(day: datetime, minute: int | None) -> datetime | None:
 def main() -> None:
     reset = "--reset" in sys.argv
     with session_scope() as s:
+        if "--if-stale" in sys.argv and s.scalar(select(Port.id).limit(1)):
+            a = clock.anchor(s)
+            reset = a is not None and clock.now(s) - a.scenario_anchor > STALE_AFTER
+            if not reset:
+                print("demo day still running, keeping data")
+                return
+            print("demo day is over, reloading the scenario")
         if reset:
             s.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
         elif s.scalar(select(Port.id).limit(1)):
@@ -68,7 +77,6 @@ def main() -> None:
                 actual_arrival=at(day, c.declared) if c.status == "alongside" else None,
                 cause_note=c.cause,
             ))
-    clock.reset_cache()
     print(f"seeded {len(PORTS)} ports and {len(CALLS)} calls for {day:%d %b %Y}")
 
 
