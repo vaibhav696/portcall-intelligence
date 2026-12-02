@@ -1,5 +1,6 @@
 import type { Role } from './types'
 import { DEMO_AGENT } from '../lib/session'
+import { supabase } from '../lib/supabase'
 
 export class ApiError extends Error {
   status: number
@@ -26,15 +27,13 @@ async function demoApi<T>(path: string, role: Role, init: RequestInit): Promise<
 
 export async function api<T>(path: string, role: Role, init: RequestInit = {}): Promise<T> {
   if (DEMO) return demoApi<T>(path, role, init)
+  // Signed in: the API checks the Supabase token and reads the role from the profile.
+  // Open demo: the role picked in the header travels as a plain header.
+  const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined
+  const identity: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : { 'X-Role': role, 'X-Agent': DEMO_AGENT }
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      // Demo identity. Production replaces these with the platform's bearer token.
-      'X-Role': role,
-      'X-Agent': DEMO_AGENT,
-      ...init.headers,
-    },
+    headers: { 'Content-Type': 'application/json', ...identity, ...init.headers },
   })
   if (!res.ok) {
     let detail = res.statusText

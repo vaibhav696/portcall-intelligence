@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@carbon/react'
 import { useSession } from '../lib/session'
+import { useAuth } from '../lib/auth'
+import { AUTH } from '../lib/supabase'
 
 interface Step { route: string; target: string; title: string; text: string }
 
@@ -24,7 +26,9 @@ const STEPS: Step[] = [
   { route: '/whatif', target: '[data-tour="whatif"]', title: 'Try it before you commit',
     text: 'The what-if simulator re-runs the plan with a change: a late arrival, cargo work finishing early, a berth closed. Pick a ready-made scenario and watch what moves. Nothing here touches the live plan.' },
   { route: '/alerts', target: '[data-tour="alerts"]', title: 'Everyone hears about it',
-    text: 'Accepting an option alerts the agent, the Marine Department and the terminal. Change “Signed in as” to see each role’s view.' },
+    text: AUTH
+      ? 'Accepting an option alerts the agent, the Marine Department and the terminal. Change your role on your profile page to see each party’s view.'
+      : 'Accepting an option alerts the agent, the Marine Department and the terminal. Change “Signed in as” to see each role’s view.' },
   { route: '/settings', target: '[data-tour="integrations"]', title: 'Every port is different',
     text: 'Features follow the systems a port has connected. Switch PMS off and the berth features disappear, as they would at a port without one.' },
 ]
@@ -39,7 +43,14 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { setPort, setRole } = useSession()
   const step = i >= 0 ? STEPS[i] : null
 
-  const start = useCallback(() => { setPort('OMSOH'); setRole('port_authority'); setI(0) }, [setPort, setRole])
+  const { session } = useAuth()
+  const start = useCallback(() => {
+    // With sign-in on, the tour runs as the signed-in user; visitors are asked to sign up first.
+    if (AUTH && !session) { navigate('/signup'); return }
+    setPort('OMSOH')
+    if (!AUTH) setRole('port_authority')
+    setI(0)
+  }, [setPort, setRole, session, navigate])
   const close = useCallback(() => { setI(-1); setRect(null) }, [])
 
   useEffect(() => {

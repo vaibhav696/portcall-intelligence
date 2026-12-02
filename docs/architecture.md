@@ -131,7 +131,7 @@ FastAPI publishes the full contract at `/docs` (OpenAPI). Main routes:
 | `POST /api/ports/{code}/whatif` | Re-run the plan with a late arrival, an early or late berth release, or a berth closure, and compare it with the live plan. Read only: nothing is saved |
 | `GET /api/ports/{code}/alerts`, `POST /api/alerts/{id}/ack` | Alerts for the user's role and acknowledgement |
 
-**Identity.** The demo reads the role from the `X-Role` header and the agency from `X-Agent`. In production these come from the platform's OIDC token, issued by the shared identity layer, and the API checks them the same way: only the Port Authority decides, and a shipping agent sees only its own vessels.
+**Identity.** Two modes. In the open demo the API reads the role from the `X-Role` header and the agency from `X-Agent`. With Supabase Auth connected (`PORTCALL_SUPABASE_URL`), every data endpoint needs a Supabase access token: the API checks its signature against the project's published keys (ES256/RS256 via JWKS, or HS256 with the shared secret on older projects), its audience, issuer and expiry, then reads the user's role from the `profiles` table using the user's own token, so row level security applies (cached for a minute). Headers no longer change the role. The web app signs people up and in with `supabase-js` (PKCE flow, which suits the hash router), and the GitHub Pages build uses the same sign-in with the in-browser demo engine. Users choose their own role at sign-up, which suits a demo; for production, the role column would be set by an administrator or come from the platform's identity layer. Either way the rule is the same: only the Port Authority decides, and a shipping agent sees only its own vessels.
 
 ## 7. Repository structure
 

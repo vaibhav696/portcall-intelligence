@@ -22,5 +22,14 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
 
+    # Sign-in with Supabase Auth. Leave supabase_url empty for the open demo, where the
+    # role comes from the X-Role header. See portcall/api/auth.py.
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+    supabase_jwt_secret: str = ""  # only for older projects that sign tokens with HS256
+    # Agency a signed-in shipping agent acts for. In production this comes from the
+    # agent's organisation in MSW/PCS.
+    demo_agent: str = "Sample Agency"
+
 
 settings = Settings()

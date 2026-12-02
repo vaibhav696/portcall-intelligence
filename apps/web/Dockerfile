@@ -4,6 +4,9 @@ WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# Optional: Supabase sign-in (public values; see README)
+ARG VITE_SUPABASE_URL=
+ARG VITE_SUPABASE_PUBLISHABLE_KEY=
 RUN npm run build
 
 FROM nginx:1.27-alpine

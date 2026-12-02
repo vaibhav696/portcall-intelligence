@@ -3,20 +3,13 @@ import { Button, Tag, Theme } from '@carbon/react'
 import { ArrowRight, Dashboard, Launch, ChartLine, CheckmarkOutline, Location } from '@carbon/icons-react'
 import { useTour } from '../components/Tour'
 import { DEMO } from '../api/client'
+import { Mark } from '../components/Mark'
+import { useAuth } from '../lib/auth'
+import { AUTH } from '../lib/supabase'
 
 const REPO = 'https://github.com/vaibhav696/portcall-intelligence'
 const BASE = import.meta.env.BASE_URL
 
-function Mark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#EB4A26" />
-      <circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" strokeWidth="2.4" />
-      <circle cx="16" cy="16" r="3" fill="#fff" />
-      <path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 const STEPS = [
   { icon: Location, title: 'Read', text: 'Approved calls and clearances from MSW/PCS, live AIS positions, the port’s berth plan and the terminal’s cargo progress.' },
@@ -36,12 +29,14 @@ const STACK = ['Python · FastAPI', 'PostgreSQL + PostGIS', 'pyais', 'React · T
 export default function Landing() {
   const navigate = useNavigate()
   const { start } = useTour()
+  const { session } = useAuth()
   return (
     <div className="pc-landing">
       <Theme theme="g100" as="header" className="pc-landing__bar">
         <span className="pc-mark"><Mark size={22} /> PortCall Intelligence</span>
         <nav>
-          <button type="button" onClick={() => navigate('/tower')}>Open the app</button>
+          {AUTH && !session && <button type="button" onClick={() => navigate('/signin')}>Sign in</button>}
+          <button type="button" onClick={() => navigate(AUTH && !session ? '/signup' : '/tower')}>{AUTH && !session ? 'Create an account' : 'Open the app'}</button>
           <a href={REPO} target="_blank" rel="noreferrer">GitHub <Launch size={14} /></a>
         </nav>
       </Theme>

@@ -52,12 +52,28 @@ npm run build:pages  # demo build for GitHub Pages
 
 Configuration is through `PORTCALL_*` environment variables; see [.env.example](.env.example).
 
+## Sign-in with Supabase
+
+Without settings, the app is an open demo: anyone can pick a role in the header. With a Supabase project connected, people create an account (name, organisation, role, email, password), confirm their email, and the role on their profile decides what they see. They can change their role on the profile page.
+
+1. **Create a project** at [supabase.com](https://supabase.com) (the free tier is enough).
+2. **Create the profiles table**: in the project, open *SQL Editor → New query*, paste [supabase/migrations/20261203090000_profiles.sql](supabase/migrations/20261203090000_profiles.sql) and run it.
+3. **Allow the app's address**: *Authentication → URL Configuration*. Set *Site URL* to where the app runs (for GitHub Pages, `https://<user>.github.io/portcall-intelligence/`) and add the same address followed by `**` to *Redirect URLs*. Add `http://localhost:5173/**` as well for local development.
+4. **Email**: Supabase's built-in email service sends only a few emails an hour and only to members of your Supabase team. For other people to sign up, either connect your own SMTP service (*Authentication → Emails → SMTP Settings*), or turn off *Confirm email* (*Authentication → Sign In / Providers → Email*) so accounts work straight away. Password reset always needs email.
+5. **Give the app the project's public values** (*Project Settings → API*: Project URL and the publishable or anon key; never the secret or service_role key):
+   - GitHub Pages: repository *Settings → Secrets and variables → Actions → Variables*: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then re-run the Pages workflow.
+   - Local: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/web/.env.local`; `PORTCALL_SUPABASE_URL` and `PORTCALL_SUPABASE_PUBLISHABLE_KEY` for the API (see [.env.example](.env.example)).
+
+With these set, the Python API refuses requests without a valid Supabase token and takes the role from the user's profile, not from a header (`services/portcall/portcall/api/auth.py`).
+
 ## What the app does
 
 - **Control Tower**: live map of approaching vessels, summary tiles, the calls that need attention and a searchable, filterable call table.
 - **Call detail**: why a call is flagged, how the predicted ETA has moved, clearance status read from MSW/PCS, the timeline, and ranked options the Port Authority can accept or reject (with a reason).
 - **Berth Planner**: berth timeline with confirmed and planned occupancy, the terminal's release forecast and conflict windows.
 - **Alerts**: role-based alerts with acknowledgement.
+- **What-if simulator**: try a late arrival, an early or late berth release, or a berth closure, and compare the result with the live plan before changing anything.
+- **Profile**: when sign-in is on, each user's name, organisation, role and password.
 - **Port Settings**: which systems are connected at the port, which features that enables, and the ETA change threshold. A port without PMS (Duqm in the demo) gets ETA and risk only.
 
 ## Repository
@@ -67,6 +83,7 @@ Configuration is through `PORTCALL_*` environment variables; see [.env.example](
 | `apps/web/` | React web app |
 | `services/portcall/` | Python service: AIS ingestion, ETA and berth logic, API, tests |
 | `db/migrations/` | SQL schema |
+| `supabase/migrations/` | Supabase setup for sign-in: profiles table, sign-up trigger, row level security |
 | `data/sample/` | Sample AIS feed (real AIVDM sentences) |
 | `docs/` | Architecture, decision records, product note, point solution and deck |
 | `prototype/` | Earlier single-file concept prototype |

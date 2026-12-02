@@ -5,6 +5,7 @@ import { HashRouter } from 'react-router-dom'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './styles.scss'
 import { SessionProvider } from './lib/session'
+import { AuthProvider } from './lib/auth'
 import App from './App'
 
 const queryClient = new QueryClient({
@@ -15,9 +16,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <HashRouter>
-          <App />
-        </HashRouter>
+        <AuthProvider>
+          <HashRouter>
+            <App />
+          </HashRouter>
+        </AuthProvider>
       </SessionProvider>
     </QueryClientProvider>
   </StrictMode>,

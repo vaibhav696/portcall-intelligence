@@ -563,3 +563,82 @@ $pc-navy: #0a1730;
 .pc-table tr.pc-row--changed td:first-child { box-shadow: inset 3px 0 0 var(--pc-brand); }
 
 .pc-table.pc-impact td:last-child { white-space: normal; min-width: 15rem; }
+
+// Sign-in pages and account menu
+.pc-auth {
+  display: grid;
+  grid-template-columns: minmax(20rem, 5fr) 7fr;
+  min-height: 100vh;
+  @media (max-width: 52rem) { grid-template-columns: 1fr; }
+}
+.pc-auth__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem 2.5rem;
+  background: $pc-navy !important;
+  color: #fff;
+  .pc-mark { @include react.type-style('heading-compact-02'); color: #fff; background: none; border: 0; padding: 0; cursor: pointer; align-self: flex-start; }
+  h2 { @include react.type-style('heading-05'); max-width: 26rem; margin: 0 0 1.5rem; }
+  ul { display: grid; gap: .75rem; list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: .5rem; align-items: center; @include react.type-style('body-01'); color: #c6c6c6; svg { color: #42be65; flex: none; } }
+  @media (max-width: 52rem) {
+    padding: 1rem 1rem;
+    > div, .pc-auth__note { display: none; }
+  }
+}
+.pc-auth__note { @include react.type-style('helper-text-01'); color: #a8a8a8; margin: 0; }
+.pc-auth__panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  background: var(--cds-background);
+}
+.pc-auth__form {
+  width: 100%;
+  max-width: 26rem;
+  h1 { @include react.type-style('heading-05'); margin: 0 0 .5rem; }
+  .cds--inline-notification { max-width: none; margin: 0; }
+}
+.pc-auth__intro { @include react.type-style('body-01'); color: var(--cds-text-secondary); margin: 0 0 2rem; }
+.pc-auth__aside { @include react.type-style('body-compact-01'); color: var(--cds-text-secondary); }
+a.pc-auth__aside { color: var(--cds-link-primary); justify-self: start; }
+.pc-auth__submit { width: 100%; max-width: none; }
+.pc-auth__loading { min-height: 3rem; }
+.pc-auth__sent {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  svg { color: var(--cds-icon-secondary); }
+  p { @include react.type-style('body-01'); margin: 0; }
+}
+.pc-linkbutton { background: none; border: 0; padding: 0; font: inherit; color: var(--cds-link-primary); cursor: pointer; text-decoration: underline; }
+
+.pc-whoami {
+  display: grid;
+  gap: .5rem;
+  .cds--label { margin: 0; }
+  .pc-whoami__value { @include react.type-style('body-compact-01'); min-height: 2rem; display: flex; align-items: center; gap: .25rem; }
+}
+.pc-usermenu {
+  display: grid;
+  gap: .25rem;
+  padding: 1rem 0;
+  color: var(--cds-text-primary);
+  p { margin: 0; padding: 0 1rem; }
+  .pc-usermenu__name { @include react.type-style('heading-compact-02'); }
+  .pc-usermenu__meta { @include react.type-style('body-compact-01'); color: var(--cds-text-secondary); }
+  .pc-usermenu__meta + .cds--btn { margin-top: .75rem; }
+  .cds--btn { width: 100%; max-width: none; }
+}
+.pc-profile__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+  padding-bottom: 2rem;
+  @media (max-width: 60rem) { grid-template-columns: 1fr; }
+  .cds--inline-notification { max-width: none; margin: 0 0 1rem; }
+}

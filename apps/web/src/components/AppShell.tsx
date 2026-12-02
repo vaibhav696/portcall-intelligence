@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Button,
@@ -8,6 +8,7 @@ import {
   HeaderGlobalBar,
   HeaderMenuButton,
   HeaderName,
+  HeaderPanel,
   SideNav,
   SideNavDivider,
   SideNavItems,
@@ -15,29 +16,22 @@ import {
   SkipToContent,
   Tag,
 } from '@carbon/react'
-import { Asleep, Chemistry, Dashboard, Help, Light, Notification, NotificationNew, Renew, Settings, Timeline } from '@carbon/icons-react'
+import { Asleep, Chemistry, Dashboard, Help, Light, Logout, Notification, NotificationNew, Renew, Settings, Timeline, UserAvatar, UserProfile } from '@carbon/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTour } from './Tour'
 import { DEMO } from '../api/client'
 import { useAlerts, useCurrentPort, usePorts, useSummary } from '../api/hooks'
 import { ROLES, useSession } from '../lib/session'
+import { roleLabel, useAuth } from '../lib/auth'
 import { usePortTime } from '../lib/format'
+import { Mark } from './Mark'
 
-function Mark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#EB4A26" />
-      <circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" strokeWidth="2.4" />
-      <circle cx="16" cy="16" r="3" fill="#fff" />
-      <path d="M16 2.5v5M16 24.5v5M2.5 16h5M24.5 16h5" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 function ContextBar() {
   const { start } = useTour()
   const qc = useQueryClient()
   const { port, setPort, role, setRole } = useSession()
+  const { enabled: signedIn, profile } = useAuth()
   const ports = usePorts().data ?? []
   const summary = useSummary().data
   const { time } = usePortTime()
@@ -54,16 +48,23 @@ function ContextBar() {
         selectedItem={current ?? null}
         onChange={({ selectedItem }) => selectedItem && setPort(selectedItem.code)}
       />
-      <Dropdown
-        id="role"
-        titleText="Signed in as (demo)"
-        label="Select a role"
-        size="sm"
-        items={ROLES}
-        itemToString={(r) => (r ? r.label : '')}
-        selectedItem={ROLES.find((r) => r.id === role) ?? null}
-        onChange={({ selectedItem }) => selectedItem && setRole(selectedItem.id)}
-      />
+      {signedIn ? (
+        <div className="pc-whoami">
+          <span className="cds--label">Signed in as</span>
+          <span className="pc-whoami__value">{profile?.full_name} · <strong>{roleLabel(role)}</strong></span>
+        </div>
+      ) : (
+        <Dropdown
+          id="role"
+          titleText="Signed in as (demo)"
+          label="Select a role"
+          size="sm"
+          items={ROLES}
+          itemToString={(r) => (r ? r.label : '')}
+          selectedItem={ROLES.find((r) => r.id === role) ?? null}
+          onChange={({ selectedItem }) => selectedItem && setRole(selectedItem.id)}
+        />
+      )}
       <span className="pc-contextbar__spacer" />
       <Button kind="ghost" size="sm" renderIcon={Help} onClick={start}>Guided tour</Button>
       {DEMO && (
@@ -80,8 +81,34 @@ function ContextBar() {
   )
 }
 
+function UserMenu({ onClose }: { onClose: () => void }) {
+  const { profile, signOut } = useAuth()
+  const navigate = useNavigate()
+  if (!profile) return null
+  return (
+    <div className="pc-usermenu" id="pc-user-panel">
+      <p className="pc-usermenu__name">{profile.full_name}</p>
+      <p className="pc-usermenu__meta">{profile.email}</p>
+      <p className="pc-usermenu__meta">{profile.organisation} · {roleLabel(profile.role)}</p>
+      <Button kind="ghost" size="sm" renderIcon={UserProfile} onClick={() => { onClose(); navigate('/profile') }}>Profile and role</Button>
+      <Button kind="ghost" size="sm" renderIcon={Logout} onClick={async () => { onClose(); await signOut(); navigate('/signin', { replace: true }) }}>Sign out</Button>
+    </div>
+  )
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false)
+  const [userOpen, setUserOpen] = useState(false)
+  const { enabled: signedIn } = useAuth()
+  useEffect(() => {
+    if (!userOpen) return
+    const close = (e: MouseEvent) => {
+      const t = e.target as Element | null
+      if (!t?.closest('.pc-user-panel, [aria-controls="pc-user-panel"]')) setUserOpen(false)
+    }
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [userOpen])
   const { dark, setDark } = useSession()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -117,7 +144,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           <HeaderGlobalAction aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setDark(!dark)} tooltipAlignment="end">
             {dark ? <Light size={20} /> : <Asleep size={20} />}
           </HeaderGlobalAction>
+          {signedIn && (
+            <HeaderGlobalAction aria-label="Your account" aria-controls="pc-user-panel" aria-expanded={userOpen} isActive={userOpen} onClick={() => setUserOpen(!userOpen)} tooltipAlignment="end">
+              <UserAvatar size={20} />
+            </HeaderGlobalAction>
+          )}
         </HeaderGlobalBar>
+        {signedIn && (
+          <HeaderPanel className="pc-user-panel" expanded={userOpen} aria-label="Your account" onHeaderPanelFocus={() => setUserOpen(false)}>
+            <UserMenu onClose={() => setUserOpen(false)} />
+          </HeaderPanel>
+        )}
         <SideNav aria-label="Main navigation" expanded={navOpen} isPersistent onOverlayClick={() => setNavOpen(false)} onSideNavBlur={() => setNavOpen(false)}>
           <SideNavItems>
             {nav('/tower', 'Control Tower', Dashboard)}

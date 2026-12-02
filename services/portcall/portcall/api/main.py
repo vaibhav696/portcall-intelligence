@@ -2,9 +2,10 @@
 
 Run locally:  uvicorn portcall.api.main:app --reload --port 8090
 
-Identity: the demo takes the user's role from the X-Role header (and the
-agency from X-Agent). In production these come from the platform's OIDC
-token; see docs/architecture.md.
+Identity: with PORTCALL_SUPABASE_URL set, every data endpoint needs a Supabase
+access token and the role comes from the user's profile (see api/auth.py).
+Without it (open demo), the role comes from the X-Role header and the agency
+from X-Agent.
 """
 from datetime import timedelta
 from typing import Annotated
@@ -15,6 +16,7 @@ from sqlalchemy import any_, exists, select
 from sqlalchemy.orm import Session
 
 from portcall import clock, service
+from portcall.api import auth
 from portcall.api import schemas as S
 from portcall.config import settings
 from portcall.db import get_session
@@ -35,9 +37,26 @@ class User:
         return self.role != "shipping_agent" or call.agent_name == self.agent
 
 
-def current_user(x_role: Annotated[S.Role, Header()] = "port_authority",
+def current_user(authorization: Annotated[str | None, Header()] = None,
+                 x_role: Annotated[S.Role, Header()] = "port_authority",
                  x_agent: Annotated[str | None, Header()] = "Sample Agency") -> User:
-    return User(x_role, x_agent)
+    if not auth.enabled():
+        return User(x_role, x_agent)
+    challenge = {"WWW-Authenticate": "Bearer"}
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(401, "Sign in to use PortCall Intelligence.", headers=challenge)
+    try:
+        claims = auth.verify(token.strip())
+    except auth.AuthError as e:
+        raise HTTPException(401, str(e), headers=challenge) from e
+    try:
+        role = auth.role_for(claims, token.strip())
+    except OSError as e:
+        raise HTTPException(503, "Could not reach the sign-in service. Try again in a moment.") from e
+    if role is None:
+        raise HTTPException(403, "Your account has no PortCall role yet. Choose one on your profile page.")
+    return User(role, settings.demo_agent)
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
@@ -112,12 +131,12 @@ def health(s: DB) -> dict:
 
 
 @app.get("/api/ports", response_model=list[S.PortOut])
-def ports(s: DB) -> list[S.PortOut]:
+def ports(s: DB, _: CurrentUser) -> list[S.PortOut]:
     return [port_out(p) for p in s.scalars(select(Port).order_by(Port.id))]
 
 
 @app.get("/api/ports/{code}", response_model=S.PortOut)
-def port(code: str, s: DB) -> S.PortOut:
+def port(code: str, s: DB, _: CurrentUser) -> S.PortOut:
     return port_out(get_port(s, code))
 
 

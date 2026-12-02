@@ -33,6 +33,11 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - name: Build the app in demo mode
         working-directory: apps/web
+        # Sign-in turns on when these repository variables are set (Settings → Secrets and
+        # variables → Actions → Variables). Both values are public by design.
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           npm ci --no-audit --no-fund
           npm run build:pages
