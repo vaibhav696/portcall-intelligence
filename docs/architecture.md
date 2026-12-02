@@ -6,13 +6,25 @@ All data in the repository is sample data. External integrations other than the 
 
 ## 1. Context
 
-PortCall Intelligence is a module of the MSW/PCS platform. It reads what MSW/PCS already holds (approved SCN, PAN, AC and DC status, declared ETA) and adds vessel positions and port operations data to predict arrival, find berth conflicts early and recommend options. MSW/PCS stays the system of record; the module never changes a transaction or an approval.
+PortCall Intelligence is one shared, live record of every port call, built for any port. Most ports have no Single Window and few systems: arrival notices come by phone, email, radio or WhatsApp, and the berth plan is a spreadsheet or a whiteboard. The product therefore works from day one with manual entry: port control or the agent adds a call, anyone involved logs what the master, agent, pilot or terminal says, and the berth plan is typed in or imported. AIS adds predicted arrival. Port systems (PMS, TOS, marine) and a Maritime Single Window are optional sources that automate parts of this; none is required.
+
+A port moves up four levels as it connects more:
+
+| Level | What the port has | What it gets |
+|---|---|---|
+| 0 Logbook | Phone, VHF, email, AIS | Shared call record, predicted ETA, activity log, alerts, messages to people outside the app |
+| 1 Planned | Its berths registered, plan typed in or imported | Berth conflicts, ranked options, what-if simulator |
+| 2 Connected | PMS and/or TOS | Berth plan and cargo finish times update themselves |
+| 3 Single Window | MSW/PCS | Calls and approvals sync; the SCN becomes the call reference and SCN, PAN, AC and DC map onto readiness items |
+
+The Single Window vocabulary lives only in that mapping (the `msw_term` on each readiness item and the reference label). The core model uses plain port-call language: port call, reported ETA, readiness checklist, berth plan.
 
 ```mermaid
 flowchart LR
   subgraph Sources
-    MSW[MSW/PCS<br/>SCN, PAN, AC, DC, declared ETA]
+    MAN[People<br/>phone, VHF, email, WhatsApp, Excel]
     AIS[AIS provider<br/>positions]
+    MSW[Single Window, optional<br/>SCN, PAN, AC, DC]
     PMS[Port Management System<br/>berth plan, occupancy]
     TOS[Terminal Operating System<br/>cargo progress]
     MAR[Marine, pilotage, tugs]
@@ -24,6 +36,7 @@ flowchart LR
     API[API<br/>Python, FastAPI]
   end
   WEB[Web app<br/>React, Carbon]
+  MAN --> WEB
   MSW --> ING
   AIS --> ING
   PMS --> ING
@@ -86,15 +99,18 @@ AIS is the one feed every port has, so the module is built around it.
 
 ## 4. Data model
 
-Schema: [`db/migrations/001_init.sql`](../db/migrations/001_init.sql). Migrations are plain SQL, applied once each in order by `python -m portcall.migrate`.
+Schema: [`db/migrations/001_init.sql`](../db/migrations/001_init.sql) and [`002_base_product.sql`](../db/migrations/002_base_product.sql). Migrations are plain SQL, applied once each in order by `python -m portcall.migrate`.
 
 | Table | Holds | Owner |
 |---|---|---|
-| `port` | Community: pilot boarding point, anchorage, ETA alert threshold | Module configuration |
-| `port_integration` | Which systems are connected at each port. Features follow this table, so no flow has port-specific code. | Port Admin |
-| `berth` | Length, draught and cargo limits used to filter options | From PMS |
-| `vessel` | IMO, MMSI, name, dimensions | Read copy from MSW/PCS |
-| `port_call` | One approved SCN: declared ETA, clearance status, planned berth and start, release forecast | Read copy from MSW/PCS, PMS and TOS |
+| `port` | Community: pilot boarding point, anchorage, ETA alert threshold, reference prefix, the port's own readiness checklist (each item has an owner role and an optional Single Window term) | Port Authority |
+| `port_integration` | Which systems are connected at each port. All optional; they add automation, not permission. | Port Authority |
+| `berth` | Length, draught and cargo limits used to check plans and filter options. Registering berths turns on berth planning. | Port Authority, or PMS |
+| `vessel` | IMO, MMSI (optional for calls entered by hand), name, dimensions | Entered with the call, or from MSW/PCS |
+| `port_call` | One visit: reference (the SCN at a Single Window port), source, reported ETA, readiness ticks, planned berth and start, cargo finish time and its source, share token | Entered by hand, or from MSW/PCS, PMS and TOS |
+| `call_update` | Everything said or done about a call: who, by which channel (VHF, phone, email, WhatsApp, in person), what changed | Anyone involved, and the system |
+| `contact` | People who get alerts without an account: name, organisation, role, email or mobile | Port Authority |
+| `outbox` | Messages queued for those contacts, each with a link to the call. A delivery worker sends them; the demo only records them. | Module |
 | `ais_position` | Every decoded position report | Ingestion worker |
 | `eta_prediction` | Every prediction with its confidence and model name, kept for the trend chart and accuracy tracking | Ingestion worker |
 | `decision` | Accept or reject of an option, who, when and why | Port Authority |
@@ -109,6 +125,8 @@ All rules live in `portcall/domain/` as plain functions with no database or web 
 - **Distance.** Great circle for coastal approaches. `searoute` is used only above 300 nm, because its network adds large detours near the coast (a 115 nm approach came back as 181 nm in testing). The next step is a per-port approach route (waypoints through the traffic separation scheme).
 - **Berth availability** (`domain/planning.py`): the earliest slot on a berth that is free for the whole operation, given every other call's window (planned start to TOS release forecast or planned end).
 - **Conflict**: the planned berth is not free at the planned start.
+- **Reported against predicted ETA**: the reported ETA is the latest one people gave (the notice, then any update by phone or radio). With AIS, the prediction is compared with it; without AIS, the reported ETA drives the plan. A new reported ETA re-arms the ETA alert.
+- **No berth planned**: at a port with berths registered, a call with no berth always gets options ("Plan Berth Q2 from 17:30"), and a ship that arrives without one waits at anchor until someone plans it.
 - **Risk**: high if the wait is 2 h or more or the ETA moved by the port's threshold or more; medium at 30 min wait or 1 h ETA change; otherwise low.
 - **Options**: every berth that fits the vessel's length, draught and cargo type, ranked by expected wait, plus an adjusted arrival window when holding for the planned berth means a wait of 2 h or more. At most three; the first is marked recommended.
 - **Next model.** Once a port's history is loaded, train a gradient-boosted model (for example scikit-learn or LightGBM) on features such as distance, speed trend, time of day, weather, queue length and the agent's past ETA accuracy. It replaces `kinematic-v1` only if it beats it on the pilot port's actual arrivals. `eta_prediction.model` records which model produced each prediction.
@@ -120,13 +138,20 @@ FastAPI publishes the full contract at `/docs` (OpenAPI). Main routes:
 | Method and path | Purpose |
 |---|---|
 | `GET /api/ports`, `GET /api/ports/{code}` | Ports with their integrations and the features they enable |
-| `PUT /api/ports/{code}/integrations/{system}` | Switch PMS, TOS, marine or weather on or off (Port Authority) |
+| `PUT /api/ports/{code}/integrations/{system}` | Switch any source on or off: AIS, PMS, TOS, marine, weather, Single Window (Port Authority) |
 | `PATCH /api/ports/{code}` | Set the ETA change threshold (Port Authority) |
 | `GET /api/ports/{code}/summary` | Numbers for the summary tiles |
 | `GET /api/ports/{code}/calls` | Calls with predicted ETA, wait, conflict and risk, sorted by risk |
 | `GET /api/calls/{id}` | One call with ETA history, timeline and recommended options |
 | `POST /api/calls/{id}/decisions` | Accept or reject an option (Port Authority; rejecting needs a reason) |
-| `GET /api/ports/{code}/schedule` | Berth timeline (ports with PMS only) |
+| `GET /api/ports/{code}/schedule` | Berth timeline for any port with berths, with where the plan comes from |
+| `POST /api/ports/{code}/calls` | Add a call from an arrival notice by phone, email, radio or WhatsApp (Port Authority, Marine, or an agent for its own agency) |
+| `POST /api/calls/{id}/updates` | Log a new ETA, an arrival, a cargo finish time, a departure or a note, with who said it and how. What each role may report is limited. |
+| `PUT /api/calls/{id}/readiness/{key}` | Tick or reopen a readiness item (its owner role or the Port Authority) |
+| `PUT /api/calls/{id}/berth`, `POST /api/ports/{code}/berth-plan` | Plan a berth by hand, or import a plan (CSV or cells pasted from Excel); each row is checked against the berth's limits |
+| `PUT /api/ports/{code}/readiness` | The port's own checklist (Port Authority) |
+| `GET/POST /api/ports/{code}/contacts`, `DELETE /api/contacts/{id}`, `GET /api/ports/{code}/outbox` | People outside the app and the messages sent to them (Port Authority) |
+| `GET /api/share/{token}` | Public, no sign-in: one call's status, ETA and berth for the link in an SMS or email. No notes or agent details. |
 | `GET /api/ports/{code}/positions` | Latest positions as GeoJSON |
 | `POST /api/ports/{code}/whatif` | Re-run the plan with a late arrival, an early or late berth release, or a berth closure, and compare it with the live plan. Read only: nothing is saved |
 | `GET /api/ports/{code}/alerts`, `POST /api/alerts/{id}/ack` | Alerts for the user's role and acknowledgement |
@@ -173,7 +198,9 @@ Coding conventions:
 |---|---|
 | AIS provider and licence | Coverage, latency and cost; aisstream.io terms for anything beyond development |
 | PMS and TOS APIs at the pilot port, and data ownership | Decides whether berth planning is possible in the pilot |
-| How MSW/PCS publishes SCN and PAN events | Replaces the seeded read copy with a live feed |
+| How a Single Window publishes SCN and PAN events, where a port has one | Feeds calls and readiness automatically instead of by hand |
+| Email, SMS and WhatsApp gateways | Delivers the outbox; the demo only records messages |
+| Email-in parsing of arrival notices | Turns the agent's notice email into a call without retyping |
 | Approach routes per port | Replaces great-circle distance on the approach |
 | Historical arrivals for training | Needed before a learned ETA model |
 | Map tile hosting | OpenFreeMap is for development; production needs self-hosted or licensed tiles |

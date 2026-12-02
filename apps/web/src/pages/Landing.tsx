@@ -12,18 +12,18 @@ const BASE = import.meta.env.BASE_URL
 
 
 const STEPS = [
-  { icon: Location, title: 'Read', text: 'Approved calls and clearances from MSW/PCS, live AIS positions, the port’s berth plan and the terminal’s cargo progress.' },
+  { icon: Location, title: 'Read', text: 'Arrival notices by phone, email, radio or WhatsApp, live AIS positions, and the berth plan, whether it lives in a spreadsheet or a port system.' },
   { icon: ChartLine, title: 'Predict', text: 'Arrival at the pilot station, when each berth will really be free, and which plans are about to collide, hours before the ship arrives.' },
   { icon: CheckmarkOutline, title: 'Decide', text: 'Ranked options that fit the ship, and a what-if simulator to test a change first. The Port Authority accepts one, and the agent, marine and terminal are told at once.' },
 ]
 
 const SHOTS = [
-  { src: 'shots/call.png', title: 'Every flag explained', text: 'Why a call is at risk, how its ETA has moved, its clearance status and the options, on one screen.' },
-  { src: 'shots/berths.png', title: 'The berth day at a glance', text: 'Confirmed, planned and predicted occupancy, the terminal’s release forecast and every collision.' },
+  { src: 'shots/call.png', title: 'Every flag explained', text: 'Why a call is at risk, how its ETA has moved, what is still open on its readiness checklist, everything said about it, and the options.' },
+  { src: 'shots/berths.png', title: 'The berth day at a glance', text: 'Who is on which berth and when, typed in, imported from Excel or read from a port system, with every collision marked.' },
   { src: 'shots/whatif.png', title: 'What happens if…?', text: 'Move an arrival or a berth release, or close a berth, and see the knock-on waiting, conflicts and new options before anything changes.' },
 ]
 
-const SOURCES = ['MSW / PCS', 'AIS provider', 'Port Management System', 'Terminal Operating System', 'Marine, pilots and tugs', 'Weather and tide']
+const SOURCES = ['Phone, VHF, email, WhatsApp', 'Excel berth plans', 'AIS feed', 'Port and terminal systems (optional)', 'Maritime Single Window (optional)']
 const STACK = ['Python · FastAPI', 'PostgreSQL + PostGIS', 'pyais', 'React · TypeScript', 'IBM Carbon', 'MapLibre']
 
 export default function Landing() {
@@ -46,8 +46,8 @@ export default function Landing() {
           <Tag type="cool-gray" size="sm">Predictive port call optimisation</Tag>
           <h1>See the berth problem before the ship reaches the anchorage.</h1>
           <p>
-            PortCall Intelligence predicts vessel arrivals, spots berth conflicts hours ahead and gives the Port Authority ranked options.
-            It sits on top of the Maritime Single Window and Port Community System, which stay the system of record.
+            One shared, live record of every port call. What the agent, master or pilot says on the phone or radio is written down once,
+            the berth plan is checked against it, and everyone hears about a change at the same time. No port systems needed to start.
           </p>
           <div className="pc-hero__cta">
             <Button renderIcon={ArrowRight} onClick={start}>Take the 2-minute tour</Button>
@@ -96,17 +96,17 @@ export default function Landing() {
       </section>
 
       <section className="pc-section">
-        <h2>Fits into the existing platform</h2>
+        <h2>Starts where the port is today</h2>
         <div className="pc-arch">
           <div className="pc-arch__col">
-            <span className="pc-arch__label">Source systems</span>
+            <span className="pc-arch__label">How information arrives</span>
             {SOURCES.map((s) => <span key={s} className="pc-arch__chip">{s}</span>)}
           </div>
           <ArrowRight size={24} className="pc-arch__arrow" />
           <div className="pc-arch__core">
             <span className="pc-arch__label">PortCall Intelligence</span>
             <strong>ETA · berth availability · conflicts · options · alerts</strong>
-            <span>Reads approved data, never changes MSW/PCS transactions or approvals.</span>
+            <span>Works from day one with phone calls and spreadsheets. Port systems and a Single Window plug in when the port has them.</span>
           </div>
           <ArrowRight size={24} className="pc-arch__arrow" />
           <div className="pc-arch__col">
@@ -119,7 +119,7 @@ export default function Landing() {
 
       <section className="pc-cta-band">
         <h2>Watch one conflict get solved.</h2>
-        <p>A vessel on time, a berth that isn’t. Two minutes, ten steps.</p>
+        <p>A vessel on time, a berth that isn’t. Two minutes, eleven steps.</p>
         <Button renderIcon={ArrowRight} onClick={start}>Start the tour</Button>
       </section>
 

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Breadcrumb,
   BreadcrumbItem,
   Button,
+  Checkbox,
   InlineNotification,
   Modal,
   ProgressIndicator,
@@ -15,13 +16,15 @@ import {
   TextArea,
   ToastNotification,
 } from '@carbon/react'
-import { useCall, useCurrentPort, useDecide } from '../api/hooks'
+import { Add, Edit, Link as LinkIcon } from '@carbon/icons-react'
+import { useCall, useCurrentPort, useDecide, useSetReady } from '../api/hooks'
 import { ApiError } from '../api/client'
 import type { CallDetail, Option } from '../api/types'
 import { RiskTag } from '../components/bits'
+import { AssignBerthModal, LogUpdateModal } from '../components/CallForms'
 import { EtaChart } from '../components/EtaChart'
-import { duration, signed, usePortTime } from '../lib/format'
-import { useSession } from '../lib/session'
+import { CHANNEL_LABEL, SOURCE_LABEL, duration, signed, usePortTime } from '../lib/format'
+import { ROLES, useSession } from '../lib/session'
 
 const REASONS = ['Berth reserved for another call', 'Navigational or tidal constraint', 'Cargo or equipment not compatible', 'Other']
 
@@ -29,39 +32,76 @@ function Facts({ c }: { c: CallDetail }) {
   const { time } = usePortTime()
   const port = useCurrentPort()
   const thr = port?.eta_threshold_minutes ?? 120
-  const pms = port?.features.berth_planner
+  const planning = port?.features.berth_planner
+  const etaLabel = c.status !== 'expected' ? 'Actual arrival' : c.eta_source === 'ais' ? 'Predicted ETA (AIS)' : 'Expected ETA'
   const fact = (label: string, value: string, bad = false) => (
     <div className={bad ? 'bad' : ''}><dt>{label}</dt><dd>{value}</dd></div>
   )
   return (
     <dl className="pc-facts" data-tour="facts">
-      {fact('Declared ETA', time(c.declared_eta))}
-      {fact(c.status === 'expected' ? 'Predicted ETA' : 'Actual arrival', time(c.predicted_eta) + (c.confidence_min ? ` ±${c.confidence_min}m` : ''), Math.abs(c.delta_min) >= thr)}
-      {fact('Difference', c.status === 'expected' ? signed(c.delta_min) : '–')}
-      {pms ? fact('Berth', c.berth ?? 'Not set') : fact('Distance to go', c.distance_nm != null ? `${c.distance_nm.toFixed(1)} nm` : '–')}
-      {pms ? fact('Berth ready', time(c.berth_ready), c.conflict) : fact('Status', c.status)}
-      {pms ? fact('Expected wait', duration(c.wait_min), c.wait_min >= 120) : fact('Agent', c.agent)}
+      {fact('Reported ETA', time(c.reported_eta))}
+      {fact(etaLabel, time(c.predicted_eta) + (c.confidence_min ? ` ±${c.confidence_min}m` : ''), Math.abs(c.delta_min) >= thr)}
+      {fact('Difference', c.status === 'expected' && c.eta_source === 'ais' ? signed(c.delta_min) : '–')}
+      {planning ? fact('Berth', c.berth ?? 'Not planned', !c.berth && c.status !== 'alongside') : fact('Distance to go', c.distance_nm != null ? `${c.distance_nm.toFixed(1)} nm` : '–')}
+      {planning ? fact('Berth ready', time(c.berth_ready), c.conflict) : fact('Status', c.status)}
+      {planning ? fact('Expected wait', duration(c.wait_min), c.wait_min >= 120) : fact('Agent', c.agent)}
     </dl>
   )
 }
 
-function Clearance({ c }: { c: CallDetail }) {
-  const idx = (v: string) => (v === 'approved' ? 'complete' : v === 'not_filed' ? 'incomplete' : 'current')
-  const steps = [
-    { label: 'SCN', state: idx(c.clearance.scn), note: 'Port Authority' },
-    { label: 'PAN', state: idx(c.clearance.pan), note: c.clearance.pan === 'port_approved' ? 'With Customs' : 'Port Authority, then Customs' },
-    { label: 'Arrival (AC)', state: idx(c.clearance.ac === 'submitted' ? 'submitted' : c.clearance.ac), note: c.clearance.ac === 'submitted' ? 'Submitted' : 'Not filed' },
-    { label: 'Departure (DC)', state: idx(c.clearance.dc), note: c.clearance.dc === 'not_filed' ? 'Not filed' : c.clearance.dc },
-  ]
+function Readiness({ c }: { c: CallDetail }) {
+  const { role } = useSession()
+  const port = useCurrentPort()
+  const { time } = usePortTime()
+  const set = useSetReady(c.id)
+  const msw = port?.features.msw_terms
   return (
     <section className="pc-panel">
-      <div className="pc-panel__head"><h2>Clearance status</h2><span>Read from MSW/PCS</span></div>
+      <div className="pc-panel__head"><h2>Readiness</h2><span>{c.readiness.done} of {c.readiness.total} done · {msw ? 'mapped to Single Window steps' : 'this port’s own checklist'}</span></div>
       <div className="pc-panel__body">
-        <ProgressIndicator spaceEqually>
-          {steps.map((s) => (
-            <ProgressStep key={s.label} label={s.label} secondaryLabel={s.note} complete={s.state === 'complete'} current={s.state === 'current'} />
-          ))}
-        </ProgressIndicator>
+        {set.isError && <InlineNotification kind="error" lowContrast title="Not saved." subtitle={set.error instanceof ApiError ? set.error.message : ''} onCloseButtonClick={() => set.reset()} />}
+        <ul className="pc-checklist">
+          {c.readiness_items.map((i) => {
+            const mine = role === 'port_authority' || role === i.owner
+            return (
+              <li key={i.key}>
+                <Checkbox id={`ready-${i.key}`} checked={i.done} disabled={!mine || set.isPending}
+                  labelText={<>{i.label}{msw && i.msw_term ? <Tag type="cool-gray" size="sm">{i.msw_term}</Tag> : null}</>}
+                  helperText={mine ? undefined : `${ROLES.find((r) => r.id === i.owner)?.label} ticks this`}
+                  onChange={(_, { checked }) => set.mutate({ key: i.key, done: checked })} />
+                <span className="pc-checklist__meta">{i.done ? <>{i.done_by}<br />{time(i.done_at)}</> : 'Open'}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+function Activity({ c, onLog }: { c: CallDetail; onLog: () => void }) {
+  const { dayTime, time } = usePortTime()
+  const today = (iso: string) => new Date(iso).toDateString() === new Date(c.reported_eta).toDateString()
+  return (
+    <section className="pc-panel" data-tour="activity">
+      <div className="pc-panel__head">
+        <h2>Activity</h2>
+        <Button kind="ghost" size="sm" renderIcon={Add} onClick={onLog}>Log an update</Button>
+      </div>
+      <div className="pc-panel__body">
+        {c.updates.length === 0 ? <p className="pc-sub">Nothing logged yet. Log what the agent, master or pilot tells you by phone or radio.</p> : (
+          <ul className="pc-activity">
+            {c.updates.slice(0, 12).map((u) => (
+              <li key={u.id}>
+                <time dateTime={u.at}>{today(u.at) ? time(u.at) : dayTime(u.at)}</time>
+                <div>
+                  <p>{u.text}</p>
+                  <span className="pc-activity__by">{u.channel !== 'system' && <Tag size="sm" type="outline">{CHANNEL_LABEL[u.channel]}</Tag>}Logged by {u.by}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )
@@ -70,7 +110,7 @@ function Clearance({ c }: { c: CallDetail }) {
 function Timeline({ c }: { c: CallDetail }) {
   return (
     <section className="pc-panel">
-      <div className="pc-panel__head"><h2>Timeline</h2><span>MSW/PCS, AIS, PMS, TOS</span></div>
+      <div className="pc-panel__head"><h2>Timeline</h2><span>From reports, AIS and the berth plan</span></div>
       <div className="pc-panel__body">
         <ProgressIndicator vertical>
           {c.timeline.map((t) => (
@@ -102,7 +142,7 @@ function Options({ c }: { c: CallDetail }) {
         <div className="pc-panel__body">
           {c.decision?.accepted
             ? <InlineNotification kind="success" lowContrast hideCloseButton title="Plan confirmed" subtitle={`${c.decision.title}. Decided by ${c.decision.decided_by} at ${time(c.decision.decided_at)}.`} />
-            : <p className="pc-sub">No action needed. Options appear if the call develops a conflict or a material delay.</p>}
+            : <p className="pc-sub">No action needed. Options appear when a call has no berth yet, a conflict or a material delay.</p>}
         </div>
       </section>
     )
@@ -141,7 +181,7 @@ function Options({ c }: { c: CallDetail }) {
           onError: () => setAccepting(null),
         })}>
         <p>The plan is shared with the shipping agent, the Marine Department and the terminal as an alert.
-          {accepting?.start && ` Berth ${accepting.berth} from ${time(accepting.start)}.`} The berth is still confirmed in the port's own system.</p>
+          {accepting?.start && ` Berth ${accepting.berth} from ${time(accepting.start)}.`} People outside the app get it by email, SMS or WhatsApp with a link to this call.</p>
       </Modal>
 
       <Modal open={!!rejecting} modalHeading="Reject this option" modalLabel={rejecting?.title} primaryButtonText="Reject option" danger
@@ -170,6 +210,14 @@ export default function CallDetailPage() {
   const id = Number(useParams().id)
   const call = useCall(id)
   const c = call.data
+  const port = useCurrentPort()
+  const { role } = useSession()
+  const navigate = useNavigate()
+  const [logging, setLogging] = useState(false)
+  const [planning, setPlanning] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const share = c ? `${window.location.origin}${import.meta.env.BASE_URL}#/share/${c.share_token}` : ''
+  const canPlan = role === 'port_authority' && !!port?.features.berth_planner && !!c && (c.status === 'expected' || c.status === 'arrived')
 
   return (
     <div className="pc-page">
@@ -189,9 +237,23 @@ export default function CallDetailPage() {
           <div className="pc-page__header">
             <div>
               <h1>{c.vessel} <RiskTag risk={c.risk} size="md" /></h1>
-              <p>SCN {c.scn} · IMO {c.imo ?? '–'} · {c.ship_type} · {c.loa_m} m LOA, {c.draught_m} m draught · {c.agent}</p>
+              <p>{port?.reference_label ?? 'Reference'} {c.reference} · IMO {c.imo ?? '–'} · {c.ship_type} · {c.loa_m} m LOA, {c.draught_m} m draught · {c.agent} · {SOURCE_LABEL[c.source]}</p>
+            </div>
+            <div className="pc-actions">
+              <Button kind="primary" size="md" renderIcon={Add} onClick={() => setLogging(true)}>Log an update</Button>
+              {canPlan && <Button kind="tertiary" size="md" renderIcon={Edit} onClick={() => setPlanning(true)}>{c.berth ? 'Change berth' : 'Plan a berth'}</Button>}
+              <Button kind="ghost" size="md" renderIcon={LinkIcon} onClick={async () => { try { await navigator.clipboard.writeText(share) } catch { window.prompt('Copy this link', share) } setCopied(true) }}>
+                Copy share link
+              </Button>
             </div>
           </div>
+          {copied && (
+            <div style={{ position: 'fixed', right: '1rem', bottom: '1rem', zIndex: 9000 }}>
+              <ToastNotification kind="info" title="Link copied" subtitle="Anyone with the link sees this call’s ETA and berth, without signing in." timeout={5000} onClose={() => { setCopied(false); return true }} />
+            </div>
+          )}
+          <LogUpdateModal key={`log-${logging}`} call={c} open={logging} onClose={() => setLogging(false)} onDeparted={() => navigate('/tower')} />
+          {canPlan && <AssignBerthModal key={`plan-${planning}`} call={c} open={planning} onClose={() => setPlanning(false)} />}
           <Facts c={c} />
           <div className="pc-detail">
             <div>
@@ -203,10 +265,11 @@ export default function CallDetailPage() {
                 <div className="pc-panel__head"><h2>Predicted ETA over time</h2><span>Shaded band is the confidence window</span></div>
                 <div className="pc-panel__body"><EtaChart call={c} /></div>
               </section>
-              <Clearance c={c} />
+              <Activity c={c} onLog={() => setLogging(true)} />
             </div>
             <div>
               <Options c={c} />
+              <Readiness c={c} />
               <Timeline c={c} />
             </div>
           </div>

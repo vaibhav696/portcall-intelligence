@@ -1,7 +1,7 @@
 """ORM mappings for db/migrations. Geometry columns are generated in SQL and not mapped."""
 from datetime import datetime
 
-from sqlalchemy import ARRAY, Boolean, Float, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import ARRAY, Boolean, Float, ForeignKey, Integer, Numeric, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -22,12 +22,29 @@ class Port(Base):
     anchorage_lat: Mapped[float] = mapped_column(Float)
     anchorage_lon: Mapped[float] = mapped_column(Float)
     eta_threshold_minutes: Mapped[int] = mapped_column(Integer, default=120)
+    ref_prefix: Mapped[str] = mapped_column(Text, default="PC")
+    ref_seq: Mapped[int] = mapped_column(Integer, default=600)
+    readiness_items: Mapped[list[dict]] = mapped_column(JSONB, default=list)
 
     integrations: Mapped[list["PortIntegration"]] = relationship(back_populates="port", lazy="selectin")
     berths: Mapped[list["Berth"]] = relationship(back_populates="port", lazy="selectin", order_by="Berth.code")
 
     def has(self, system: str) -> bool:
         return any(i.system == system and i.enabled for i in self.integrations)
+
+    @property
+    def planning(self) -> bool:
+        """Berth planning works once the berths are registered, with or without a PMS."""
+        return bool(self.berths)
+
+    @property
+    def level(self) -> int:
+        """0 logbook, 1 planned, 2 connected (PMS or TOS), 3 Single Window."""
+        if self.has("msw"):
+            return 3
+        if self.has("pms") or self.has("tos"):
+            return 2
+        return 1 if self.planning else 0
 
 
 class PortIntegration(Base):
@@ -55,7 +72,7 @@ class Vessel(Base):
     __tablename__ = "vessel"
     id: Mapped[int] = mapped_column(primary_key=True)
     imo: Mapped[str | None] = mapped_column(Text)
-    mmsi: Mapped[int] = mapped_column(Integer, unique=True)
+    mmsi: Mapped[int | None] = mapped_column(Integer, unique=True)
     name: Mapped[str] = mapped_column(Text)
     ship_type: Mapped[str] = mapped_column(Text)
     loa_m: Mapped[float] = mapped_column(Numeric(6, 1))
@@ -67,15 +84,15 @@ class PortCall(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     port_id: Mapped[int] = mapped_column(ForeignKey("port.id"))
     vessel_id: Mapped[int] = mapped_column(ForeignKey("vessel.id"))
-    scn: Mapped[str] = mapped_column(Text, unique=True)
+    reference: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text, default="manual")
     agent_name: Mapped[str] = mapped_column(Text)
     cargo_type: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="expected")
-    declared_eta: Mapped[datetime] = mapped_column(TS)
-    scn_status: Mapped[str] = mapped_column(Text, default="approved")
-    pan_status: Mapped[str] = mapped_column(Text, default="submitted")
-    ac_status: Mapped[str] = mapped_column(Text, default="not_filed")
-    dc_status: Mapped[str] = mapped_column(Text, default="not_filed")
+    reported_eta: Mapped[datetime] = mapped_column(TS)
+    readiness: Mapped[dict] = mapped_column(JSONB, default=dict)
+    release_source: Mapped[str | None] = mapped_column(Text)
+    share_token: Mapped[str] = mapped_column(Text, server_default=text("substr(md5(random()::text || clock_timestamp()::text), 1, 18)"))
     planned_berth_id: Mapped[int | None] = mapped_column(ForeignKey("berth.id"))
     planned_berth_start: Mapped[datetime | None] = mapped_column(TS)
     ops_minutes: Mapped[int] = mapped_column(Integer)
@@ -155,3 +172,42 @@ class SimClock(Base):
     real_anchor: Mapped[datetime] = mapped_column(TS)
     scenario_anchor: Mapped[datetime] = mapped_column(TS)
     speed: Mapped[float] = mapped_column(Float)
+
+
+class CallUpdate(Base):
+    __tablename__ = "call_update"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    call_id: Mapped[int] = mapped_column(ForeignKey("port_call.id"))
+    at: Mapped[datetime] = mapped_column(TS)
+    kind: Mapped[str] = mapped_column(Text)
+    channel: Mapped[str] = mapped_column(Text)
+    party: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    by_name: Mapped[str] = mapped_column(Text)
+
+
+class Contact(Base):
+    __tablename__ = "contact"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    port_id: Mapped[int] = mapped_column(ForeignKey("port.id"))
+    name: Mapped[str] = mapped_column(Text)
+    organisation: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    channel: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+
+
+class Outbox(Base):
+    __tablename__ = "outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    port_id: Mapped[int] = mapped_column(ForeignKey("port.id"))
+    call_id: Mapped[int | None] = mapped_column(ForeignKey("port_call.id"))
+    at: Mapped[datetime] = mapped_column(TS)
+    channel: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    organisation: Mapped[str] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(TS)

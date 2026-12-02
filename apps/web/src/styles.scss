@@ -642,3 +642,50 @@ a.pc-auth__aside { color: var(--cds-link-primary); justify-self: start; }
   @media (max-width: 60rem) { grid-template-columns: 1fr; }
   .cds--inline-notification { max-width: none; margin: 0 0 1rem; }
 }
+
+// Readiness, activity log, sources
+.pc-ready { display: inline-flex; align-items: center; gap: .5rem; }
+.pc-ready__bar { display: inline-block; width: 3.5rem; height: .375rem; background: var(--cds-layer-accent-01); border-radius: 1px; overflow: hidden;
+  i { display: block; height: 100%; background: var(--cds-support-info); &.full { background: var(--cds-support-success); } } }
+.pc-checklist { list-style: none; margin: 0; padding: 0;
+  li { display: flex; gap: .75rem; align-items: flex-start; justify-content: space-between; padding: .625rem 0; border-top: 1px solid var(--cds-border-subtle-01); }
+  li:first-child { border-top: 0; }
+  .cds--checkbox-wrapper { flex: 1; }
+  .pc-checklist__meta { @include react.type-style('helper-text-01'); color: var(--cds-text-helper); text-align: right; white-space: nowrap; }
+}
+.pc-activity { list-style: none; margin: 0; padding: 0;
+  li { display: grid; grid-template-columns: 3.25rem 1fr; gap: .75rem; padding: .75rem 0; border-top: 1px solid var(--cds-border-subtle-01); }
+  li:first-child { border-top: 0; }
+  time { @include react.type-style('code-01'); color: var(--cds-text-secondary); padding-top: .125rem; }
+  p { @include react.type-style('body-compact-01'); margin: 0; }
+  .pc-activity__by { display: flex; gap: .375rem; align-items: center; margin-top: .25rem; @include react.type-style('helper-text-01'); color: var(--cds-text-helper); }
+}
+.pc-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem;
+  .span-2 { grid-column: 1 / -1; }
+  @media (max-width: 40rem) { grid-template-columns: 1fr; .span-2 { grid-column: auto; } }
+}
+.pc-level { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem; background: var(--cds-layer-01); border: 1px solid var(--cds-border-subtle-01);
+  ol { display: flex; flex-wrap: wrap; gap: .25rem; list-style: none; margin: 0; padding: 0; }
+  li { @include react.type-style('label-01'); padding: .25rem .625rem; border: 1px solid var(--cds-border-subtle-01); color: var(--cds-text-secondary); }
+  li.on { background: var(--cds-background-inverse); color: var(--cds-text-inverse); border-color: transparent; }
+  p { @include react.type-style('body-compact-01'); margin: 0; color: var(--cds-text-secondary); flex: 1 1 18rem; }
+}
+.pc-sources { display: grid; gap: 1px; background: var(--cds-border-subtle-01); border: 1px solid var(--cds-border-subtle-01);
+  > div { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 1.4fr) auto; gap: 1rem; align-items: center; padding: .875rem 1rem; background: var(--cds-layer-01);
+    @media (max-width: 48rem) { grid-template-columns: 1fr; gap: .5rem; } }
+  h3 { @include react.type-style('heading-compact-01'); margin: 0; }
+  p { @include react.type-style('body-compact-01'); margin: 0; color: var(--cds-text-secondary); }
+}
+.pc-editlist { display: grid; gap: .5rem;
+  > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) 7rem auto; gap: .5rem; align-items: end;
+    @media (max-width: 48rem) { grid-template-columns: 1fr 1fr; } }
+}
+.pc-share { max-width: 34rem; margin: 0 auto; padding: 2rem 1rem;
+  .pc-mark { @include react.type-style('heading-compact-02'); display: inline-flex; gap: .5rem; align-items: center; margin-bottom: 2rem; }
+  h1 { @include react.type-style('heading-05'); margin: 0 0 .25rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .75rem 1.5rem; margin: 1.5rem 0; padding: 1rem; background: var(--cds-layer-01); border: 1px solid var(--cds-border-subtle-01); }
+  dt { @include react.type-style('label-01'); color: var(--cds-text-secondary); }
+  dd { @include react.type-style('body-compact-02'); margin: 0; }
+}
+.pc-preview { max-height: 16rem; overflow: auto; margin-top: 1rem; }
+.pc-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }

@@ -106,21 +106,21 @@ function AccuracyChart() {
 
 export function Insights({ calls }: { calls: Call[] }) {
   const port = useCurrentPort()
-  const pms = port?.features.berth_planner ?? false
-  const schedule = useSchedule(pms).data
+  const planning = port?.features.berth_planner ?? false
+  const schedule = useSchedule(planning).data
   const riskCounts = (['high', 'medium', 'low'] as const).map((r) => ({ r, n: calls.filter((c) => c.status !== 'alongside' && c.risk === r).length }))
   return (
     <section className="pc-insights" aria-label="Insights" data-tour="insights">
       <div className="pc-panel">
         <div className="pc-panel__head"><h2>Waiting before berthing</h2><span>By vessel</span></div>
         <div className="pc-panel__body">
-          {pms ? <WaitingChart calls={calls} /> : <p className="pc-sub">Needs PMS data at this port. Risk mix today: {riskCounts.map((x) => `${x.n} ${RISK_LABEL[x.r].toLowerCase()}`).join(', ')}.</p>}
+          {planning ? <WaitingChart calls={calls} /> : <p className="pc-sub">Add the port’s berths to see waiting. Risk mix today: {riskCounts.map((x) => `${x.n} ${RISK_LABEL[x.r].toLowerCase()}`).join(', ')}.</p>}
         </div>
       </div>
       <div className="pc-panel">
         <div className="pc-panel__head"><h2>Berth occupancy</h2><span>Next 24 hours</span></div>
         <div className="pc-panel__body">
-          {pms && schedule ? <><OccupancyChart schedule={schedule} /><p className="pc-sub"><span className="pc-key" style={{ background: 'var(--cds-background-inverse)' }} />Alongside or confirmed <span className="pc-key" style={{ background: 'var(--cds-interactive)' }} />Planned <span className="pc-key" style={{ background: 'var(--cds-layer-accent-01)' }} />Free</p></> : <p className="pc-sub">Needs PMS data at this port.</p>}
+          {planning && schedule ? <><OccupancyChart schedule={schedule} /><p className="pc-sub"><span className="pc-key" style={{ background: 'var(--cds-background-inverse)' }} />Alongside or confirmed <span className="pc-key" style={{ background: 'var(--cds-interactive)' }} />Planned <span className="pc-key" style={{ background: 'var(--cds-layer-accent-01)' }} />Free</p></> : <p className="pc-sub">Add the port’s berths to see occupancy.</p>}
         </div>
       </div>
       {DEMO && (

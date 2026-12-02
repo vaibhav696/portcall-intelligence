@@ -12,20 +12,38 @@ class Integration(BaseModel):
     enabled: bool
 
 
+class ReadinessItem(BaseModel):
+    key: str = ""
+    label: str
+    owner: Role
+    msw_term: str | None = None
+
+
+class BerthInfo(BaseModel):
+    code: str
+    max_loa_m: float
+    max_draught_m: float
+    cargo_types: list[str]
+
+
 class PortOut(BaseModel):
     code: str
     name: str
     timezone: str
     eta_threshold_minutes: int
+    level: int
+    level_name: str
+    reference_label: str
     integrations: list[Integration]
     features: dict[str, bool]
+    readiness_items: list[ReadinessItem]
+    berths: list[BerthInfo]
 
 
-class Clearance(BaseModel):
-    scn: str
-    pan: str
-    ac: str
-    dc: str
+class ReadinessSummary(BaseModel):
+    done: int
+    total: int
+    next: str | None
 
 
 class OptionOut(BaseModel):
@@ -53,16 +71,18 @@ class DecisionOut(BaseModel):
 
 class CallOut(BaseModel):
     id: int
-    scn: str
+    reference: str
+    source: str
     vessel: str
     imo: str | None
-    mmsi: int
+    mmsi: int | None
     ship_type: str
     agent: str
     cargo_type: str
     status: str
-    declared_eta: datetime
+    reported_eta: datetime
     predicted_eta: datetime
+    eta_source: Literal["ais", "reported", "actual"]
     confidence_min: int | None
     distance_nm: float | None
     delta_min: int
@@ -74,7 +94,7 @@ class CallOut(BaseModel):
     conflict_until: datetime | None
     risk: Risk
     reason: str
-    clearance: Clearance
+    readiness: ReadinessSummary
     has_options: bool
     decision: DecisionOut | None
 
@@ -91,17 +111,37 @@ class TimelineItem(BaseModel):
     state: Literal["done", "pending", "blocked", "future"]
 
 
+class ReadinessState(ReadinessItem):
+    done: bool
+    done_at: datetime | None
+    done_by: str | None
+
+
+class CallUpdateOut(BaseModel):
+    id: int
+    at: datetime
+    kind: str
+    channel: str
+    party: str
+    text: str
+    by: str
+
+
 class CallDetail(CallOut):
     cause_note: str | None
     loa_m: float
     draught_m: float
     release_from: datetime | None
     release_to: datetime | None
+    release_source: str | None
     agreed_window_from: datetime | None
     agreed_window_to: datetime | None
     eta_history: list[EtaPoint]
     timeline: list[TimelineItem]
     options: list[OptionOut]
+    readiness_items: list[ReadinessState]
+    updates: list[CallUpdateOut]
+    share_token: str
 
 
 class DecisionIn(BaseModel):
@@ -143,6 +183,7 @@ class BerthRow(BaseModel):
 
 class Schedule(BaseModel):
     now: datetime
+    plan_source: Literal["pms", "manual"]
     rows: list[BerthRow]
 
 
@@ -236,3 +277,110 @@ class WhatIfOut(BaseModel):
     scenario: WhatIfTotals
     calls: list[WhatIfCall]
     timeline: WhatIfTimeline
+
+
+Channel = Literal["vhf", "phone", "email", "whatsapp", "in_person", "system"]
+Party = Literal["master", "agent", "terminal", "pilot", "port_control", "system"]
+
+
+class NewCallIn(BaseModel):
+    vessel_name: str
+    imo: str | None = None
+    ship_type: str
+    loa_m: float
+    draught_m: float
+    cargo_type: str
+    agent: str | None = None
+    reported_eta: datetime
+    ops_hours: float
+    reference: str | None = None
+    channel: Channel = "phone"
+    note: str | None = None
+
+
+class UpdateIn(BaseModel):
+    kind: Literal["eta", "arrived", "finish", "departed", "note"]
+    channel: Channel
+    party: Party
+    time: datetime | None = None
+    note: str | None = None
+
+
+class Departed(BaseModel):
+    id: int
+    departed: bool = True
+
+
+class ReadyIn(BaseModel):
+    done: bool
+
+
+class BerthIn(BaseModel):
+    berth: str
+    start: datetime
+
+
+class PlanRow(BaseModel):
+    call: str
+    berth: str
+    start: str
+
+
+class PlanIn(BaseModel):
+    rows: list[PlanRow]
+
+
+class PlanProblem(BaseModel):
+    row: int
+    call: str
+    message: str
+
+
+class PlanOut(BaseModel):
+    applied: int
+    problems: list[PlanProblem]
+
+
+class ReadinessItemsIn(BaseModel):
+    items: list[ReadinessItem]
+
+
+class ContactIn(BaseModel):
+    name: str
+    organisation: str
+    role: Role
+    channel: Literal["email", "sms", "whatsapp"]
+    address: str
+
+
+class ContactOut(ContactIn):
+    id: int
+
+
+class OutboxOut(BaseModel):
+    id: int
+    at: datetime
+    channel: str
+    to: str
+    name: str
+    organisation: str
+    subject: str
+    body: str
+    call_id: int | None
+    link: str | None
+
+
+class SharedOut(BaseModel):
+    reference: str
+    reference_label: str
+    vessel: str
+    ship_type: str
+    port: str
+    status: str
+    reported_eta: datetime
+    predicted_eta: datetime
+    eta_source: str
+    berth: str | None
+    berth_start: datetime | None
+    wait_min: int
+    as_of: datetime

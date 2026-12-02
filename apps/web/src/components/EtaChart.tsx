@@ -1,7 +1,7 @@
 import type { CallDetail } from '../api/types'
 import { usePortTime } from '../lib/format'
 
-/** How the predicted ETA moved over time, with its confidence band and the declared ETA. */
+/** How the predicted ETA moved over time, with its confidence band and the reported ETA. */
 export function EtaChart({ call }: { call: CallDetail }) {
   const { time } = usePortTime()
   const pts = call.eta_history.map((h) => ({ x: +new Date(h.predicted_at), y: +new Date(h.eta), c: h.confidence_min * 60_000 }))
@@ -9,7 +9,7 @@ export function EtaChart({ call }: { call: CallDetail }) {
     return <p className="pc-sub">The trend appears once the vessel has two or more position-based predictions.</p>
   }
   const W = 560, H = 200, L = 52, R = 12, T = 12, B = 28
-  const declared = +new Date(call.declared_eta)
+  const declared = +new Date(call.reported_eta)
   const ys = pts.flatMap((p) => [p.y - p.c, p.y + p.c]).concat(declared)
   let lo = Math.min(...ys), hi = Math.max(...ys)
   const pad = (hi - lo) * 0.08 || 600_000
@@ -24,7 +24,7 @@ export function EtaChart({ call }: { call: CallDetail }) {
   const xt = [0, 0.5, 1].map((f) => x0 + (x1 - x0) * f)
   const last = pts[pts.length - 1]
   return (
-    <svg className="pc-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Predicted ETA moved from ${time(new Date(pts[0].y).toISOString())} to ${time(new Date(last.y).toISOString())}; declared ${time(call.declared_eta)}`}>
+    <svg className="pc-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Predicted ETA moved from ${time(new Date(pts[0].y).toISOString())} to ${time(new Date(last.y).toISOString())}; reported ${time(call.reported_eta)}`}>
       {ticks.map((t) => (
         <g key={t}>
           <line className="grid" x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} />
@@ -38,7 +38,7 @@ export function EtaChart({ call }: { call: CallDetail }) {
       ))}
       <polygon className="band" points={band} />
       <line className="declared" x1={L} x2={W - R} y1={Y(declared)} y2={Y(declared)} />
-      <text x={W - R} y={Y(declared) - 5} textAnchor="end">declared {time(call.declared_eta)}</text>
+      <text x={W - R} y={Y(declared) - 5} textAnchor="end">reported {time(call.reported_eta)}</text>
       <path className="line" d={line} />
       <circle className="end" cx={X(last.x)} cy={Y(last.y)} r="5" />
     </svg>

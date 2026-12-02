@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  Button,
   DataTable,
   DataTableSkeleton,
   Dropdown,
@@ -19,7 +20,9 @@ import {
 } from '@carbon/react'
 import { useCalls, useCurrentPort, usePositions, useSummary } from '../api/hooks'
 import type { Call } from '../api/types'
-import { ClearanceSteps, EtaDelta, RiskTag } from '../components/bits'
+import { Add } from '@carbon/icons-react'
+import { EtaDelta, ReadinessMeter, RiskTag } from '../components/bits'
+import { AddCallModal } from '../components/CallForms'
 import { VesselMap } from '../components/VesselMap'
 import { Insights } from '../components/Insights'
 import { duration, usePortTime } from '../lib/format'
@@ -47,10 +50,10 @@ function Kpis() {
   )
   return (
     <section className="pc-kpis" aria-label="Summary" data-tour="kpis">
-      {tile('Port calls tracked', s?.calls ?? '–', 'Approved SCNs not yet departed')}
-      {tile(`ETA moved over ${thr} h`, s?.material_eta_changes ?? '–', 'Predicted against declared ETA', s?.material_eta_changes ? 'pc-kpi--warning' : '')}
+      {tile('Port calls tracked', s?.calls ?? '–', 'Expected, at anchor or alongside')}
+      {tile(`ETA moved over ${thr} h`, s?.material_eta_changes ?? '–', port?.features.predicted_eta ? 'AIS prediction against the reported ETA' : 'Needs AIS', s?.material_eta_changes ? 'pc-kpi--warning' : '')}
       {s?.conflicts == null
-        ? tile('Berth conflicts', 'n/a', 'Needs PMS data at this port')
+        ? tile('Berth conflicts', 'n/a', 'Add the port’s berths to check')
         : tile('Berth conflicts', s.conflicts, 'Planned berth busy on arrival', s.conflicts ? 'pc-kpi--danger' : '')}
       {s?.waiting_minutes == null
         ? tile('Alerts to acknowledge', s?.open_alerts ?? '–', 'For your role')
@@ -96,7 +99,8 @@ export default function ControlTower() {
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const pms = port?.features.berth_planner ?? false
+  const planning = port?.features.berth_planner ?? false
+  const [adding, setAdding] = useState(false)
   const thr = port?.eta_threshold_minutes ?? 120
 
   const rows = useMemo(() => {
@@ -111,31 +115,31 @@ export default function ControlTower() {
 
   const headers = [
     { key: 'vessel', header: 'Vessel' },
-    { key: 'scn', header: 'SCN' },
-    { key: 'declared', header: 'Declared ETA' },
-    { key: 'predicted', header: 'Predicted ETA' },
+    { key: 'reference', header: port?.reference_label ?? 'Reference' },
+    { key: 'reported', header: 'Reported ETA' },
+    { key: 'predicted', header: port?.features.predicted_eta ? 'Predicted ETA' : 'ETA' },
     { key: 'delta', header: 'Difference' },
-    ...(pms ? [{ key: 'berth', header: 'Berth' }, { key: 'ready', header: 'Berth ready' }, { key: 'wait', header: 'Wait' }] : []),
+    ...(planning ? [{ key: 'berth', header: 'Berth' }, { key: 'ready', header: 'Berth ready' }, { key: 'wait', header: 'Wait' }] : []),
     { key: 'risk', header: 'Risk' },
-    { key: 'clearance', header: 'Clearance' },
+    { key: 'readiness', header: 'Readiness' },
     ...(role !== 'shipping_agent' ? [{ key: 'agent', header: 'Agent' }] : []),
   ]
   const byId = new Map(rows.map((c) => [String(c.id), c]))
-  const tableRows = rows.map((c) => ({ id: String(c.id), vessel: c.vessel, scn: c.scn, agent: c.agent }))
+  const tableRows = rows.map((c) => ({ id: String(c.id), vessel: c.vessel, reference: c.reference, agent: c.agent }))
   const visible = tableRows.slice((page - 1) * pageSize, page * pageSize)
 
   const cell = (c: Call, key: string) => {
     switch (key) {
       case 'vessel': return <><strong>{c.vessel}</strong><span className="pc-sub">{c.ship_type}</span></>
-      case 'scn': return <span className="pc-num">{c.scn}</span>
-      case 'declared': return <span className="pc-num">{time(c.declared_eta)}</span>
+      case 'reference': return <span className="pc-num">{c.reference}</span>
+      case 'reported': return <span className="pc-num">{time(c.reported_eta)}</span>
       case 'predicted': return <span className="pc-num"><strong>{time(c.predicted_eta)}</strong>{c.confidence_min ? <span className="pc-sub">±{c.confidence_min} m</span> : null}</span>
-      case 'delta': return c.status === 'expected' ? <EtaDelta delta={c.delta_min} threshold={thr} /> : <span className="pc-sub">{c.status === 'alongside' ? 'Alongside' : 'Arrived'}</span>
-      case 'berth': return c.berth ?? <span className="pc-sub">Not set</span>
+      case 'delta': return c.status === 'expected' && c.eta_source !== 'ais' ? <span className="pc-sub">No AIS</span> : c.status === 'expected' ? <EtaDelta delta={c.delta_min} threshold={thr} /> : <span className="pc-sub">{c.status === 'alongside' ? 'Alongside' : 'Arrived'}</span>
+      case 'berth': return c.berth ?? <span className={c.status === 'alongside' ? 'pc-sub' : 'pc-danger-text'}>Not planned</span>
       case 'ready': return <span className={`pc-num ${c.conflict ? 'pc-danger-text' : ''}`}>{time(c.berth_ready)}</span>
       case 'wait': return <span className={`pc-num ${c.wait_min >= 120 ? 'pc-danger-text' : ''}`}>{duration(c.wait_min)}</span>
       case 'risk': return <RiskTag risk={c.risk} />
-      case 'clearance': return <ClearanceSteps c={c.clearance} />
+      case 'readiness': return <ReadinessMeter r={c.readiness} />
       case 'agent': return c.agent
       default: return null
     }
@@ -148,8 +152,12 @@ export default function ControlTower() {
           <h1>Port Call Control Tower</h1>
           <p>{port?.name ?? '…'} · {ROLES.find((r) => r.id === role)?.label}{role === 'shipping_agent' ? ' · your vessels only' : ''}</p>
         </div>
-        <p>Sample data · positions from the AIS replay</p>
+        <div className="pc-actions">
+          <span className="pc-sub">Sample data{port?.features.predicted_eta ? ' · positions from the AIS replay' : ''}</span>
+          {role !== 'terminal_operator' && <Button renderIcon={Add} onClick={() => setAdding(true)}>Add a port call</Button>}
+        </div>
       </div>
+      <AddCallModal key={`add-${adding}`} open={adding} onClose={() => setAdding(false)} onAdded={(id) => navigate(`/calls/${id}`)} />
 
       {calls.isError && <InlineNotification kind="error" title="Could not load port calls." subtitle="Check that the API is running, then reload." lowContrast />}
 
@@ -182,9 +190,9 @@ export default function ControlTower() {
             <TableContainer title="Port calls" description="Sorted by risk, then predicted arrival." {...getTableContainerProps()}>
               <TableToolbar aria-label="Port call filters">
                 <TableToolbarContent>
-                  <TableToolbarSearch persistent onChange={(e) => typeof e !== 'string' && onInputChange(e)} placeholder="Search vessel, SCN or agent" />
+                  <TableToolbarSearch persistent onChange={(e) => typeof e !== 'string' && onInputChange(e)} placeholder={`Search vessel, ${port?.reference_label === 'SCN' ? 'SCN' : 'reference'} or agent`} />
                   <Dropdown id="call-filter" type="inline" titleText="Show" label="" size="lg"
-                    items={FILTERS.filter((f) => pms || f.id !== 'conflict')} itemToString={(f) => (f ? f.label : '')}
+                    items={FILTERS.filter((f) => planning || f.id !== 'conflict')} itemToString={(f) => (f ? f.label : '')}
                     selectedItem={FILTERS.find((f) => f.id === filter)}
                     onChange={({ selectedItem }) => { if (selectedItem) { setFilter(selectedItem.id); setPage(1) } }} />
                 </TableToolbarContent>

@@ -4,13 +4,30 @@ export type Role = 'port_authority' | 'shipping_agent' | 'terminal_operator' | '
 export type Risk = 'high' | 'medium' | 'low'
 export type Severity = 'critical' | 'warning' | 'info'
 
+export type Channel = 'vhf' | 'phone' | 'email' | 'whatsapp' | 'in_person' | 'system'
+export type Party = 'master' | 'agent' | 'terminal' | 'pilot' | 'port_control' | 'system'
+export type CallSource = 'manual' | 'email' | 'pms' | 'msw'
+export type UpdateKind = 'eta' | 'arrived' | 'finish' | 'departed' | 'note'
+
+/** One item of a port's own readiness checklist, optionally mapped to a Single Window term. */
+export interface ReadinessItem { key: string; label: string; owner: Role; msw_term: string | null }
+
+export interface BerthInfo { code: string; max_loa_m: number; max_draught_m: number; cargo_types: string[] }
+
 export interface Port {
   code: string
   name: string
   timezone: string
   eta_threshold_minutes: number
+  /** 0 logbook, 1 planned, 2 connected, 3 single window */
+  level: 0 | 1 | 2 | 3
+  level_name: string
+  /** What the port calls a port call's reference: its own number, or the SCN when MSW is connected. */
+  reference_label: string
   integrations: { system: string; enabled: boolean }[]
-  features: Record<'predicted_eta' | 'berth_planner' | 'berth_conflicts' | 'release_forecast' | 'nautical_checks' | 'congestion', boolean>
+  features: Record<'predicted_eta' | 'berth_planner' | 'berth_conflicts' | 'release_forecast' | 'nautical_checks' | 'congestion' | 'msw_terms', boolean>
+  readiness_items: ReadinessItem[]
+  berths: BerthInfo[]
 }
 
 export interface Decision {
@@ -24,7 +41,8 @@ export interface Decision {
 
 export interface Call {
   id: number
-  scn: string
+  reference: string
+  source: CallSource
   vessel: string
   imo: string | null
   mmsi: number
@@ -32,8 +50,11 @@ export interface Call {
   agent: string
   cargo_type: string
   status: 'expected' | 'arrived' | 'alongside' | 'departed'
-  declared_eta: string
+  /** Latest ETA reported by people: the agent's notice, or the master, agent or pilot by phone, radio or email. */
+  reported_eta: string
+  /** AIS prediction when available, otherwise the reported ETA. */
   predicted_eta: string
+  eta_source: 'ais' | 'reported' | 'actual'
   confidence_min: number | null
   distance_nm: number | null
   delta_min: number
@@ -45,7 +66,7 @@ export interface Call {
   conflict_until: string | null
   risk: Risk
   reason: string
-  clearance: { scn: string; pan: string; ac: string; dc: string }
+  readiness: { done: number; total: number; next: string | null }
   has_options: boolean
   decision: Decision | null
 }
@@ -64,17 +85,66 @@ export interface Option {
   checks: string[]
 }
 
+export interface ReadinessState extends ReadinessItem { done: boolean; done_at: string | null; done_by: string | null }
+
+export interface CallUpdate { id: number; at: string; kind: UpdateKind | 'created' | 'plan' | 'readiness' | 'system'; channel: Channel; party: Party; text: string; by: string }
+
 export interface CallDetail extends Call {
   cause_note: string | null
   loa_m: number
   draught_m: number
   release_from: string | null
   release_to: string | null
+  release_source: 'tos' | 'reported' | null
   agreed_window_from: string | null
   agreed_window_to: string | null
   eta_history: { predicted_at: string; eta: string; confidence_min: number }[]
   timeline: { label: string; detail: string; state: 'done' | 'pending' | 'blocked' | 'future' }[]
   options: Option[]
+  readiness_items: ReadinessState[]
+  updates: CallUpdate[]
+  share_token: string
+}
+
+export interface NewCall {
+  vessel_name: string
+  imo?: string
+  ship_type: string
+  loa_m: number
+  draught_m: number
+  cargo_type: string
+  agent: string
+  reported_eta: string
+  ops_hours: number
+  reference?: string
+  channel: Channel
+  note?: string
+}
+
+export interface NewUpdate { kind: UpdateKind; channel: Channel; party: Party; time?: string; note?: string }
+
+export interface Contact { id: number; name: string; organisation: string; role: Role; channel: 'email' | 'sms' | 'whatsapp'; address: string }
+
+export interface OutboxMessage { id: number; at: string; channel: Contact['channel']; to: string; name: string; organisation: string; subject: string; body: string; call_id: number | null; link: string | null }
+
+export interface PlanRow { call: string; berth: string; start: string }
+export interface PlanImportResult { applied: number; problems: { row: number; call: string; message: string }[] }
+
+/** What anyone with the link can see about one call, without signing in. */
+export interface SharedCall {
+  reference: string
+  reference_label: string
+  vessel: string
+  ship_type: string
+  port: string
+  status: Call['status']
+  reported_eta: string
+  predicted_eta: string
+  eta_source: Call['eta_source']
+  berth: string | null
+  berth_start: string | null
+  wait_min: number
+  as_of: string
 }
 
 export interface Alert {
@@ -102,6 +172,7 @@ export interface BerthBar {
 
 export interface Schedule {
   now: string
+  plan_source: 'pms' | 'manual'
   rows: { code: string; max_loa_m: number | null; max_draught_m: number | null; cargo_types: string[]; bars: BerthBar[] }[]
 }
 

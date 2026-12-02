@@ -10,8 +10,9 @@ from X-Agent.
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import any_, exists, select
 from sqlalchemy.orm import Session
 
@@ -21,12 +22,17 @@ from portcall.api import schemas as S
 from portcall.config import settings
 from portcall.db import get_session
 from portcall.domain.planning import LOCAL_TZ, PILOTAGE, hhmm
-from portcall.models import AisPosition, Alert, AlertAck, EtaPrediction, Port, PortCall, PortIntegration
+from portcall.models import AisPosition, Alert, AlertAck, CallUpdate, Contact, EtaPrediction, Outbox, Port, PortCall, PortIntegration
 
 app = FastAPI(title="PortCall Intelligence API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
 
 DB = Annotated[Session, Depends(get_session)]
+
+
+@app.exception_handler(service.ServiceError)
+def _service_error(_: Request, e: service.ServiceError) -> JSONResponse:
+    return JSONResponse(status_code=e.status, content={"detail": str(e)})
 
 
 class User:
@@ -76,20 +82,25 @@ def get_port(s: Session, code: str) -> Port:
 
 
 def features(port: Port) -> dict[str, bool]:
+    """Berth features need only the berths; systems add automation, not permission."""
     return {
         "predicted_eta": port.has("ais"),
-        "berth_planner": port.has("pms"),
-        "berth_conflicts": port.has("pms"),
-        "release_forecast": port.has("pms") and port.has("tos"),
+        "berth_planner": port.planning,
+        "berth_conflicts": port.planning,
+        "release_forecast": port.has("tos"),
         "nautical_checks": port.has("marine"),
-        "congestion": port.has("pms"),
+        "congestion": port.planning,
+        "msw_terms": port.has("msw"),
     }
 
 
 def port_out(p: Port) -> S.PortOut:
     return S.PortOut(code=p.code, name=p.name, timezone=LOCAL_TZ.key, eta_threshold_minutes=p.eta_threshold_minutes,
+                     level=p.level, level_name=service.LEVELS[p.level], reference_label="SCN" if p.has("msw") else "Reference",
                      integrations=[S.Integration(system=i.system, enabled=i.enabled) for i in sorted(p.integrations, key=lambda i: i.system)],
-                     features=features(p))
+                     features=features(p), readiness_items=[S.ReadinessItem(**i) for i in p.readiness_items],
+                     berths=[S.BerthInfo(code=b.code, max_loa_m=float(b.max_loa_m), max_draught_m=float(b.max_draught_m),
+                                         cargo_types=list(b.cargo_types)) for b in p.berths])
 
 
 def reason(v: service.CallView, threshold: int) -> str:
@@ -97,11 +108,18 @@ def reason(v: service.CallView, threshold: int) -> str:
     if c.status == "alongside":
         return f"Alongside Berth {v.berth}" if v.berth else "Alongside"
     if c.status == "arrived":
-        return f"Waiting for Berth {v.berth}, ready {hhmm(v.berth_ready)}" if v.berth and v.wait_min else "Arrived at the pilot station"
+        if v.berth and v.wait_min:
+            return f"Waiting for Berth {v.berth}, ready {hhmm(v.berth_ready)}"
+        if not v.berth and c.port.planning:
+            return (f"At anchor for {v.wait_min // 60} h {v.wait_min % 60} m, no berth planned" if v.wait_min
+                    else "At anchor, no berth planned")
+        return "Arrived at the pilot station"
     if v.conflict:
         return f"Berth {v.berth} busy until {hhmm(v.conflict_until)}, expected wait {v.wait_min // 60} h {v.wait_min % 60} m"
     if abs(v.delta_min) >= threshold:
-        return f"ETA {'+' if v.delta_min > 0 else '-'}{abs(v.delta_min) // 60} h {abs(v.delta_min) % 60} m against declared"
+        return f"ETA {'+' if v.delta_min > 0 else '-'}{abs(v.delta_min) // 60} h {abs(v.delta_min) % 60} m against reported"
+    if not v.berth and c.port.planning:
+        return "No berth planned yet"
     if v.wait_min:
         return f"Expected wait {v.wait_min} m at Berth {v.berth}"
     if v.decision and v.decision.accepted:
@@ -109,16 +127,22 @@ def reason(v: service.CallView, threshold: int) -> str:
     return "On plan"
 
 
+def readiness(c: PortCall) -> S.ReadinessSummary:
+    items = c.port.readiness_items
+    done = sum(1 for i in items if i["key"] in c.readiness)
+    return S.ReadinessSummary(done=done, total=len(items), next=next((i["label"] for i in items if i["key"] not in c.readiness), None))
+
+
 def call_out(v: service.CallView, port: Port) -> dict:
     c, d = v.call, v.decision
     return dict(
-        id=c.id, scn=c.scn, vessel=c.vessel.name, imo=c.vessel.imo, mmsi=c.vessel.mmsi, ship_type=c.vessel.ship_type,
-        agent=c.agent_name, cargo_type=c.cargo_type, status=c.status, declared_eta=c.declared_eta,
-        predicted_eta=v.eta, confidence_min=v.confidence_min, distance_nm=v.distance_nm, delta_min=v.delta_min,
+        id=c.id, reference=c.reference, source=c.source, vessel=c.vessel.name, imo=c.vessel.imo, mmsi=c.vessel.mmsi,
+        ship_type=c.vessel.ship_type, agent=c.agent_name, cargo_type=c.cargo_type, status=c.status, reported_eta=c.reported_eta,
+        predicted_eta=v.eta, eta_source=v.eta_source, confidence_min=v.confidence_min, distance_nm=v.distance_nm, delta_min=v.delta_min,
         berth=v.berth, planned_berth_start=c.planned_berth_start if v.berth else None, berth_ready=v.berth_ready,
         wait_min=v.wait_min, conflict=v.conflict, conflict_until=v.conflict_until, risk=v.risk,
         reason=reason(v, port.eta_threshold_minutes),
-        clearance=S.Clearance(scn=c.scn_status, pan=c.pan_status, ac=c.ac_status, dc=c.dc_status),
+        readiness=readiness(c),
         has_options=bool(v.options),
         decision=S.DecisionOut(option_key=d.option_key, title=d.option["title"], accepted=d.accepted, reason=d.reason,
                                decided_by=d.decided_by, decided_at=d.decided_at) if d else None,
@@ -153,8 +177,6 @@ def update_port(code: str, body: S.PortSettingsIn, s: DB, _: Annotated[User, Dep
 def set_integration(code: str, system: str, body: S.IntegrationIn, s: DB,
                     _: Annotated[User, Depends(require_port_authority)]) -> S.PortOut:
     p = get_port(s, code)
-    if system in ("msw", "ais"):
-        raise HTTPException(422, "MSW/PCS and AIS are required and cannot be switched off.")
     row = s.get(PortIntegration, (p.id, system))
     if row is None:
         raise HTTPException(404, f"Unknown system {system}.")
@@ -169,12 +191,12 @@ def summary(code: str, s: DB, user: CurrentUser) -> S.Summary:
     p = get_port(s, code)
     now = clock.now(s)
     views = [v for v in service.port_view(s, p, now) if user.sees(v.call)]
-    pms = p.has("pms")
+    planning = p.planning
     return S.Summary(
         now=now, calls=len(views),
         material_eta_changes=sum(1 for v in views if abs(v.delta_min) >= p.eta_threshold_minutes),
-        conflicts=sum(1 for v in views if v.conflict) if pms else None,
-        waiting_minutes=sum(v.wait_min for v in views) if pms else None,
+        conflicts=sum(1 for v in views if v.conflict) if planning else None,
+        waiting_minutes=sum(v.wait_min for v in views) if planning else None,
         open_alerts=len([a for a in _alerts(s, p, user) if not a.acknowledged]),
     )
 
@@ -190,29 +212,38 @@ def calls(code: str, s: DB, user: CurrentUser) -> list[dict]:
 
 def _timeline(v: service.CallView, port: Port, now) -> list[S.TimelineItem]:
     c = v.call
-    pan = {"approved": ("PAN approved", "Port Authority, then Customs", "done"),
-           "port_approved": ("PAN with Customs", "Approved by the Port Authority, waiting for Customs", "pending")}.get(
-        c.pan_status, ("PAN submitted", "Waiting for the Port Authority", "pending"))
-    items = [S.TimelineItem(label="SCN approved", detail="Port Authority", state="done"),
-             S.TimelineItem(label=pan[0], detail=pan[1], state=pan[2])]
+    plan_source = "PMS" if port.has("pms") else "berth plan"
+    origin = {"manual": "reported by the agent", "email": "arrival notice by email", "pms": "port management system",
+              "msw": "Single Window"}[c.source]
+    items = [S.TimelineItem(label="Arrival notice", detail=f"ETA {hhmm(c.reported_eta)} · {origin}", state="done")]
     arrived = c.status != "expected"
-    conf = f" ±{v.confidence_min} m" if v.confidence_min else ""
-    items.append(S.TimelineItem(label="Pilot boarding point",
-                                detail=f"{'Actual' if arrived else 'Predicted'} {hhmm(v.eta)}{'' if arrived else conf} · AIS",
+    how = "Actual" if arrived else "Predicted" if v.eta_source == "ais" else "Reported"
+    conf = f" ±{v.confidence_min} m" if v.confidence_min and not arrived else ""
+    src = "AIS" if v.eta_source == "ais" else "logged" if arrived else "no AIS"
+    items.append(S.TimelineItem(label="Pilot boarding point", detail=f"{how} {hhmm(v.eta)}{conf} · {src}",
                                 state="done" if arrived else "future"))
     if v.berth and c.planned_berth_start:
         if v.conflict:
             items.append(S.TimelineItem(label=f"Berthing planned {hhmm(c.planned_berth_start)}",
-                                        detail=f"Berth {v.berth} busy until {hhmm(v.conflict_until)} · PMS", state="blocked"))
+                                        detail=f"Berth {v.berth} busy until {hhmm(v.conflict_until)} · {plan_source}", state="blocked"))
         else:
             items.append(S.TimelineItem(label=f"Berthing {hhmm(max(c.planned_berth_start, v.berth_ready or c.planned_berth_start))}",
-                                        detail=f"Berth {v.berth} · PMS", state="done" if c.status == "alongside" else "future"))
-    if port.has("tos") and c.release_to:
-        items.append(S.TimelineItem(label="Berth release", detail=f"Predicted {hhmm(c.release_from)} to {hhmm(c.release_to)} · TOS",
-                                    state="pending"))
-    items.append(S.TimelineItem(label="Arrival and departure declarations",
-                                detail="Filed by the agent in MSW/PCS as today", state="pending" if c.ac_status != "not_filed" else "future"))
+                                        detail=f"Berth {v.berth} · {plan_source}", state="done" if c.status == "alongside" else "future"))
+    elif port.planning:
+        items.append(S.TimelineItem(label="Berth", detail="Not planned yet", state="pending"))
+    if c.release_to:
+        by = "TOS" if c.release_source == "tos" else "reported by the terminal"
+        items.append(S.TimelineItem(label="Berth free", detail=f"Expected {hhmm(c.release_from)} to {hhmm(c.release_to)} · {by}", state="pending"))
+    items.append(S.TimelineItem(label="Departure", detail="Cleared to depart" if "departure_cleared" in c.readiness else "Not cleared yet",
+                                state="future"))
     return items
+
+
+def _call(s: Session, call_id: int, user: User) -> PortCall:
+    c = s.get(PortCall, call_id)
+    if c is None or not user.sees(c):
+        raise HTTPException(404, "Port call not found.")
+    return c
 
 
 @app.get("/api/calls/{call_id}", response_model=S.CallDetail)
@@ -227,14 +258,20 @@ def call_detail(call_id: int, s: DB, user: CurrentUser) -> dict:
         raise HTTPException(404, "This call has departed.")
     hist = s.scalars(select(EtaPrediction).where(EtaPrediction.call_id == c.id, EtaPrediction.predicted_at >= now - timedelta(hours=12))
                      .order_by(EtaPrediction.predicted_at)).all()
+    ups = s.scalars(select(CallUpdate).where(CallUpdate.call_id == c.id).order_by(CallUpdate.at.desc(), CallUpdate.id.desc()).limit(50)).all()
     out = call_out(v, p)
     out.update(
         cause_note=c.cause_note, loa_m=float(c.vessel.loa_m), draught_m=float(c.vessel.draught_m),
-        release_from=c.release_from if p.has("tos") else None, release_to=c.release_to if p.has("tos") else None,
+        release_from=c.release_from, release_to=c.release_to, release_source=c.release_source,
         agreed_window_from=c.agreed_window_from, agreed_window_to=c.agreed_window_to,
-        eta_history=[S.EtaPoint(predicted_at=h.predicted_at, eta=h.eta, confidence_min=h.confidence_min) for h in hist],
+        eta_history=[S.EtaPoint(predicted_at=h.predicted_at, eta=h.eta, confidence_min=h.confidence_min) for h in hist]
+        if p.has("ais") else [],
         timeline=_timeline(v, p, now),
         options=[S.OptionOut(**o.__dict__) for o in v.options],
+        readiness_items=[S.ReadinessState(**i, done=i["key"] in c.readiness, done_at=c.readiness.get(i["key"], {}).get("at"),
+                                          done_by=c.readiness.get(i["key"], {}).get("by")) for i in p.readiness_items],
+        updates=[S.CallUpdateOut(id=u.id, at=u.at, kind=u.kind, channel=u.channel, party=u.party, text=u.text, by=u.by_name) for u in ups],
+        share_token=c.share_token,
     )
     return out
 
@@ -251,8 +288,8 @@ def decide(call_id: int, body: S.DecisionIn, s: DB, user: Annotated[User, Depend
 @app.get("/api/ports/{code}/schedule", response_model=S.Schedule)
 def schedule(code: str, s: DB, user: CurrentUser) -> S.Schedule:
     p = get_port(s, code)
-    if not p.has("pms"):
-        raise HTTPException(409, "The berth planner needs PMS data, which is not connected at this port.")
+    if not p.planning:
+        raise HTTPException(409, "No berths are registered at this port yet.")
     now = clock.now(s)
     views = service.port_view(s, p, now)
     rows = {b.code: S.BerthRow(code=b.code, max_loa_m=float(b.max_loa_m), max_draught_m=float(b.max_draught_m),
@@ -268,12 +305,11 @@ def schedule(code: str, s: DB, user: CurrentUser) -> S.Schedule:
             kind = "alongside" if c.status == "alongside" else "confirmed" if (v.decision and v.decision.accepted) else "planned"
             rows[v.berth].bars.append(S.BerthBar(
                 call_id=c.id, label=label, start=start, end=end, kind=kind, planned_start=c.planned_berth_start,
-                release_from=c.release_from if p.has("tos") else None, release_to=c.release_to if p.has("tos") else None,
-                conflict_until=v.conflict_until))
+                release_from=c.release_from, release_to=c.release_to, conflict_until=v.conflict_until))
         elif c.status in ("expected", "arrived"):
-            start = v.eta + PILOTAGE
+            start = max(v.eta + PILOTAGE, now) if c.status == "arrived" else v.eta + PILOTAGE
             rows["unassigned"].bars.append(S.BerthBar(call_id=c.id, label=label, start=start, end=start + ops, kind="predicted"))
-    return S.Schedule(now=now, rows=list(rows.values()))
+    return S.Schedule(now=now, plan_source="pms" if p.has("pms") else "manual", rows=list(rows.values()))
 
 
 @app.get("/api/ports/{code}/positions")
@@ -289,6 +325,10 @@ def positions(code: str, s: DB, user: CurrentUser) -> dict:
             continue
         if c.status == "alongside" and v.berth:
             xy, sog, cog = berth_xy[v.berth], 0.0, None
+        elif c.status in ("arrived", "alongside"):
+            xy, sog, cog = (p.anchorage_lon, p.anchorage_lat), 0.0, None
+        elif not p.has("ais") or c.vessel.mmsi is None:
+            continue
         else:
             last = s.scalars(select(AisPosition).where(AisPosition.mmsi == c.vessel.mmsi, AisPosition.ts <= now)
                              .order_by(AisPosition.ts.desc()).limit(1)).first()
@@ -368,8 +408,8 @@ def whatif(code: str, body: S.WhatIfIn, s: DB, user: CurrentUser) -> dict:
             sim.release_shift[c.id] = sim.release_shift.get(c.id, timedelta()) + timedelta(minutes=ch.minutes)
             labels.append(f"{c.vessel.name.replace('MV Sample ', '')} leaves Berth {c.planned_berth.code} {_signed(ch.minutes)}")
         else:
-            if not p.has("pms"):
-                raise HTTPException(409, "Closing a berth needs PMS data at this port.")
+            if not p.planning:
+                raise HTTPException(409, "Closing a berth needs a berth plan at this port.")
             if ch.berth not in {b.code for b in p.berths}:
                 raise HTTPException(422, f"No berth {ch.berth} at this port.")
             if not 0 < ch.hours <= 48:
@@ -416,3 +456,94 @@ def whatif(code: str, body: S.WhatIfIn, s: DB, user: CurrentUser) -> dict:
     return {"now": now, "labels": labels, "baseline": totals(before), "scenario": totals(after), "calls": rows,
             "timeline": {"berths": [b.code for b in p.berths], "before": bars(before, None), "after": bars(after, sim),
                          "closures": [{"berth": w.berth, "start": w.start, "end": w.end} for w in sim.closures]}}
+
+
+
+# ---------- manual entry: works at a port with no systems connected ----------
+
+@app.post("/api/ports/{code}/calls", response_model=S.CallDetail)
+def add_call(code: str, body: S.NewCallIn, s: DB, user: CurrentUser) -> dict:
+    p = get_port(s, code)
+    c = service.add_call(s, p, user.role, user.agent or settings.demo_agent, **body.model_dump())
+    return call_detail(c.id, s, user)
+
+
+@app.post("/api/calls/{call_id}/updates", response_model=S.CallDetail | S.Departed)
+def log_update(call_id: int, body: S.UpdateIn, s: DB, user: CurrentUser) -> dict:
+    c = _call(s, call_id, user)
+    service.log_update(s, c, user.role, **body.model_dump())
+    s.flush()
+    # A departed call leaves the active views, so there is no detail to return.
+    return {"id": c.id, "departed": True} if c.status == "departed" else call_detail(c.id, s, user)
+
+
+@app.put("/api/calls/{call_id}/readiness/{key}", response_model=S.CallDetail)
+def set_ready(call_id: int, key: str, body: S.ReadyIn, s: DB, user: CurrentUser) -> dict:
+    c = _call(s, call_id, user)
+    service.set_ready(s, c, key, body.done, user.role)
+    s.flush()
+    return call_detail(c.id, s, user)
+
+
+@app.put("/api/calls/{call_id}/berth", response_model=S.CallDetail)
+def assign_berth(call_id: int, body: S.BerthIn, s: DB, user: Annotated[User, Depends(require_port_authority)]) -> dict:
+    c = _call(s, call_id, user)
+    problem = service.assign(s, c, body.berth, body.start, "Port Authority")
+    if problem:
+        raise HTTPException(422, problem)
+    return call_detail(c.id, s, user)
+
+
+@app.post("/api/ports/{code}/berth-plan", response_model=S.PlanOut)
+def import_plan(code: str, body: S.PlanIn, s: DB, _: Annotated[User, Depends(require_port_authority)]) -> dict:
+    return service.import_plan(s, get_port(s, code), [r.model_dump() for r in body.rows])
+
+
+@app.put("/api/ports/{code}/readiness", response_model=S.PortOut)
+def set_readiness_items(code: str, body: S.ReadinessItemsIn, s: DB, _: Annotated[User, Depends(require_port_authority)]) -> S.PortOut:
+    p = get_port(s, code)
+    service.set_readiness_items(p, [i.model_dump() for i in body.items])
+    s.flush()
+    return port_out(p)
+
+
+@app.get("/api/ports/{code}/contacts", response_model=list[S.ContactOut])
+def contacts(code: str, s: DB, _: Annotated[User, Depends(require_port_authority)]) -> list[Contact]:
+    p = get_port(s, code)
+    return list(s.scalars(select(Contact).where(Contact.port_id == p.id).order_by(Contact.id)))
+
+
+@app.post("/api/ports/{code}/contacts", response_model=S.ContactOut)
+def add_contact(code: str, body: S.ContactIn, s: DB, _: Annotated[User, Depends(require_port_authority)]) -> Contact:
+    return service.add_contact(s, get_port(s, code), **body.model_dump())
+
+
+@app.delete("/api/contacts/{contact_id}", status_code=204)
+def delete_contact(contact_id: int, s: DB, _: Annotated[User, Depends(require_port_authority)]) -> None:
+    ct = s.get(Contact, contact_id)
+    if ct is None:
+        raise HTTPException(404, "Contact not found.")
+    s.delete(ct)
+
+
+@app.get("/api/ports/{code}/outbox", response_model=list[S.OutboxOut])
+def outbox(code: str, s: DB, _: Annotated[User, Depends(require_port_authority)]) -> list[dict]:
+    p = get_port(s, code)
+    rows = s.scalars(select(Outbox).where(Outbox.port_id == p.id).order_by(Outbox.at.desc(), Outbox.id.desc()).limit(200))
+    return [dict(id=o.id, at=o.at, channel=o.channel, to=o.address, name=o.name, organisation=o.organisation, subject=o.subject,
+                 body=o.body, call_id=o.call_id, link=o.link) for o in rows]
+
+
+@app.get("/api/share/{token}", response_model=S.SharedOut)
+def shared(token: str, s: DB) -> dict:
+    """What anyone with the link sees, without signing in: status, ETA and berth. No notes, no agent details."""
+    c = s.scalar(select(PortCall).where(PortCall.share_token == token, PortCall.status != "departed"))
+    if c is None:
+        raise HTTPException(404, "This link has expired or the ship has left.")
+    p = c.port
+    now = clock.now(s)
+    v = next(v for v in service.port_view(s, p, now) if v.call.id == c.id)
+    start = (c.planned_berth_start if c.status == "alongside" else v.berth_ready or c.planned_berth_start) if v.berth else None
+    return dict(reference=c.reference, reference_label="SCN" if p.has("msw") else "Reference", vessel=c.vessel.name,
+                ship_type=c.vessel.ship_type, port=p.name, status=c.status, reported_eta=c.reported_eta, predicted_eta=v.eta,
+                eta_source=v.eta_source, berth=v.berth, berth_start=start, wait_min=v.wait_min, as_of=now)

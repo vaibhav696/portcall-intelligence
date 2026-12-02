@@ -10,16 +10,13 @@ export function RiskTag({ risk, size = 'sm' }: { risk: Risk; size?: 'sm' | 'md' 
   )
 }
 
-const STEP = (v: string) => (['approved', 'submitted_ok'].includes(v) ? 'ok' : ['port_approved', 'submitted'].includes(v) ? 'pn' : '')
-
-export function ClearanceSteps({ c }: { c: Call['clearance'] }) {
-  const label = `SCN ${c.scn}, PAN ${c.pan.replace('_', ' ')}, arrival declaration ${c.ac.replace('_', ' ')}, departure declaration ${c.dc.replace('_', ' ')}`
+/** How much of the port's readiness checklist is done, as a short bar. */
+export function ReadinessMeter({ r }: { r: Call['readiness'] }) {
+  const label = `${r.done} of ${r.total} ready${r.next ? `. Next: ${r.next}` : ''}`
   return (
-    <span className="pc-steps" role="img" aria-label={label} title={label}>
-      <i className={STEP(c.scn)} />
-      <i className={STEP(c.pan)} />
-      <i className={STEP(c.ac)} />
-      <i className={STEP(c.dc)} />
+    <span className="pc-ready" title={label} aria-label={label} role="img">
+      <span className="pc-ready__bar"><i style={{ width: `${r.total ? (r.done / r.total) * 100 : 0}%` }} className={r.done === r.total ? 'full' : ''} /></span>
+      <span className="pc-num">{r.done}/{r.total}</span>
     </span>
   )
 }

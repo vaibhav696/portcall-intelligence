@@ -1,6 +1,6 @@
 # PortCall Intelligence
 
-Predictive ETA and port-call optimisation for a Maritime Single Window (MSW) / Port Community System (PCS). It combines approved port calls with AIS vessel positions and port operations data to predict arrival, find berth conflicts early and recommend options. The Port Authority makes the final decision; MSW/PCS stays the system of record.
+Port-call coordination for any port. One shared, live record of every call: arrival notices that come by phone, email, radio or WhatsApp are written down once, AIS predicts the real arrival, the berth plan (typed in, imported from Excel or read from a port system) is checked against it, and everyone involved hears about a change at the same time, including people outside the app by SMS, email or WhatsApp. It needs no port systems to start; a port management system, terminal system or Maritime Single Window plug in when a port has them. The Port Authority makes the final decision.
 
 All vessel names, identifiers, coordinates and times in this repository are sample data. Integrations other than the sample AIS replay are proposed, not connected.
 
@@ -69,12 +69,13 @@ With these set, the Python API refuses requests without a valid Supabase token a
 ## What the app does
 
 - **Control Tower**: live map of approaching vessels, summary tiles, the calls that need attention and a searchable, filterable call table.
-- **Call detail**: why a call is flagged, how the predicted ETA has moved, clearance status read from MSW/PCS, the timeline, and ranked options the Port Authority can accept or reject (with a reason).
-- **Berth Planner**: berth timeline with confirmed and planned occupancy, the terminal's release forecast and conflict windows.
-- **Alerts**: role-based alerts with acknowledgement.
+- **Add a port call**: for an arrival notice that came by phone, email, radio or WhatsApp.
+- **Call detail**: why a call is flagged, how the predicted ETA has moved, the port's own readiness checklist, an activity log of everything said about the call (with "Log an update" for a new ETA, an arrival, a cargo finish time or a departure), a share link, and ranked options the Port Authority can accept or reject (with a reason).
+- **Berth Planner**: who is on which berth and when, from a plan that is typed in, imported from CSV or Excel, or read from a PMS, with the expected cargo finish and conflict windows.
+- **Alerts**: role-based alerts with acknowledgement, and the messages sent to people outside the app.
 - **What-if simulator**: try a late arrival, an early or late berth release, or a berth closure, and compare the result with the live plan before changing anything.
 - **Profile**: when sign-in is on, each user's name, organisation, role and password.
-- **Port Settings**: which systems are connected at the port, which features that enables, and the ETA change threshold. A port without PMS (Duqm in the demo) gets ETA and risk only.
+- **Port Settings**: the port's level, where each kind of information comes from (by hand or from a system), the readiness checklist, contacts outside the app and the ETA change threshold. In the demo, Duqm runs by hand, Sohar has its own systems and Salalah is also connected to a Single Window, so its screens use SCN, PAN, AC and DC.
 
 ## Repository
 

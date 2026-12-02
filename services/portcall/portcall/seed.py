@@ -13,11 +13,12 @@ from portcall import clock
 from portcall.config import settings
 from portcall.db import session_scope
 from portcall.domain.planning import LOCAL_TZ
-from portcall.models import Berth, Port, PortCall, PortIntegration, SimClock, Vessel
-from portcall.scenario import CALLS, DAY_START_MINUTE, PORTS
+from portcall.models import Berth, CallUpdate, Contact, Port, PortCall, PortIntegration, SimClock, Vessel
+from portcall.scenario import CALLS, CONTACTS, DAY_START_MINUTE, PORTS, READINESS, SYSTEMS
 
 STALE_AFTER = timedelta(hours=20)  # scenario time; the demo day runs 05:30 to about 01:00
-TABLES = "alert_ack, alert, decision, eta_prediction, ais_position, port_call, vessel, berth, port_integration, port, sim_clock"
+TABLES = ("outbox, contact, call_update, alert_ack, alert, decision, eta_prediction, ais_position, port_call, vessel, berth, "
+          "port_integration, port, sim_clock")
 
 
 def scenario_day() -> datetime:
@@ -51,9 +52,9 @@ def main() -> None:
         ports, berths = {}, {}
         for p in PORTS:
             port = Port(code=p.code, name=p.name, pilot_lat=p.pilot[0], pilot_lon=p.pilot[1],
-                        anchorage_lat=p.anchorage[0], anchorage_lon=p.anchorage[1])
-            port.integrations = [PortIntegration(system=sys_, enabled=sys_ in p.systems)
-                                 for sys_ in ("msw", "ais", "weather", "pms", "tos", "marine")]
+                        anchorage_lat=p.anchorage[0], anchorage_lon=p.anchorage[1], ref_prefix=p.ref_prefix,
+                        readiness_items=[dict(r) for r in READINESS])
+            port.integrations = [PortIntegration(system=sys_, enabled=sys_ in p.systems) for sys_ in SYSTEMS]
             s.add(port)
             s.flush()
             ports[p.code] = port
@@ -63,20 +64,40 @@ def main() -> None:
                 s.flush()
                 berths[(p.code, code)] = b
 
+        for code, name, org, role, channel, address in CONTACTS:
+            s.add(Contact(port_id=ports[code].id, name=name, organisation=org, role=role, channel=channel, address=address))
+
+        before = at(day, DAY_START_MINUTE - 60).isoformat()
+        labels = {"master": "Master", "agent": "Agent", "terminal": "Terminal", "pilot": "Pilot", "port_control": "Port control"}
         for c in CALLS:
             v = Vessel(imo=c.imo, mmsi=c.mmsi, name=c.vessel, ship_type=c.ship_type, loa_m=c.loa, draught_m=c.draught)
             s.add(v)
             s.flush()
-            s.add(PortCall(
-                port_id=ports[c.port].id, vessel_id=v.id, scn=c.scn, agent_name=c.agent, cargo_type=c.cargo,
-                status=c.status, declared_eta=at(day, c.declared), pan_status=c.pan, ac_status=c.ac,
+            done_by_default = {"arrival_notice": True, "documents": True, "berth_confirmed": bool(c.berth), "pilot_booked": True,
+                               "arrival_recorded": c.status == "alongside", "departure_cleared": False}
+            ready = {r["key"]: {"at": before, "by": "Shipping Agent" if r["owner"] == "shipping_agent" else
+                                {"port_authority": "Port Authority", "marine": "Marine Department"}.get(r["owner"], r["owner"])}
+                     for r in READINESS if done_by_default[r["key"]] and r["key"] not in c.pending}
+            pc = PortCall(
+                port_id=ports[c.port].id, vessel_id=v.id, reference=c.ref, source=c.source, agent_name=c.agent, cargo_type=c.cargo,
+                status=c.status, reported_eta=at(day, c.declared), readiness=ready,
                 planned_berth_id=berths[(c.port, c.berth)].id if c.berth else None,
                 planned_berth_start=at(day, c.berth_start), ops_minutes=c.ops,
                 release_from=at(day, c.release[0]) if c.release else None,
                 release_to=at(day, c.release[1]) if c.release else None,
+                release_source=("tos" if "tos" in next(p for p in PORTS if p.code == c.port).systems else "reported") if c.release else None,
                 actual_arrival=at(day, c.declared) if c.status == "alongside" else None,
                 cause_note=c.cause,
-            ))
+            )
+            s.add(pc)
+            s.flush()
+            created = {"msw": f"Synced from the Single Window: SCN {c.ref}.", "pms": "Created from the port management system."}.get(c.source)
+            if created:
+                s.add(CallUpdate(call_id=pc.id, at=at(day, min(c.declared, DAY_START_MINUTE) - 600), kind="created", channel="system",
+                                 party="system", text=created, by_name="System"))
+            for log in c.log:
+                s.add(CallUpdate(call_id=pc.id, at=at(day, log.at), kind="note", channel=log.channel, party=log.party, text=log.text,
+                                 by_name=labels[log.party]))
     print(f"seeded {len(PORTS)} ports and {len(CALLS)} calls for {day:%d %b %Y}")
 
 

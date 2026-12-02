@@ -14,15 +14,17 @@ const STEPS: Step[] = [
   { route: '/tower', target: '[data-tour="map"]', title: 'Live approach map',
     text: 'Vessel positions from AIS. Each arrow points along the course and is coloured by risk. Click a vessel to open its call.' },
   { route: '/tower', target: '[data-tour="attention"]', title: 'What needs a decision',
-    text: 'Calls ranked by risk. MV Sample Meridian will arrive on time, but its planned berth is still busy until 14:00.' },
+    text: 'Calls ranked by risk. MV Sample Meridian will arrive on time, but its planned berth is still busy until 14:00. Calls can come from a system or be added by hand from a phone call.' },
   { route: '/tower', target: '[data-tour="insights"]', title: 'Where the time goes',
     text: 'Predicted waiting per vessel, how full each berth is over the next 24 hours, and how accurate the ETA model has been.' },
   { route: '/calls/3', target: '[data-tour="facts"]', title: 'One call, explained',
-    text: 'Declared against predicted arrival, the planned berth and when it will really be free. The red values are the problem.' },
+    text: 'Reported against predicted arrival, the planned berth and when it will really be free. The red values are the problem.' },
   { route: '/calls/3', target: '[data-tour="options"]', title: 'Ranked options',
     text: 'The engine checked every berth that fits this ship. The recommended option has no wait. Only the Port Authority can accept it. Try it, then press Next.' },
+  { route: '/calls/3', target: '[data-tour="activity"]', title: 'Nothing said on the phone is lost',
+    text: 'When the master radios a new ETA or the terminal phones a finish time, log it here. The plan recalculates and everyone is told, including people outside the app by SMS, email or WhatsApp.' },
   { route: '/berths', target: '[data-tour="gantt"]', title: 'Berth timeline',
-    text: 'Confirmed occupancy from the port system, planned calls in blue and the terminal’s release forecast hatched. Red stripes mark a plan that collides.' },
+    text: 'Who is on which berth and when. The plan can come from a port system, be imported from Excel or typed in. Hatched: when the terminal expects to finish. Red stripes: a plan that collides.' },
   { route: '/whatif', target: '[data-tour="whatif"]', title: 'Try it before you commit',
     text: 'The what-if simulator re-runs the plan with a change: a late arrival, cargo work finishing early, a berth closed. Pick a ready-made scenario and watch what moves. Nothing here touches the live plan.' },
   { route: '/alerts', target: '[data-tour="alerts"]', title: 'Everyone hears about it',
@@ -30,7 +32,7 @@ const STEPS: Step[] = [
       ? 'Accepting an option alerts the agent, the Marine Department and the terminal. Change your role on your profile page to see each party’s view.'
       : 'Accepting an option alerts the agent, the Marine Department and the terminal. Change “Signed in as” to see each role’s view.' },
   { route: '/settings', target: '[data-tour="integrations"]', title: 'Every port is different',
-    text: 'Features follow the systems a port has connected. Switch PMS off and the berth features disappear, as they would at a port without one.' },
+    text: 'Every kind of information can come by hand or from a system. Switch a system off and the port carries on by phone, email and spreadsheet. Switch to Port of Duqm to see a port that runs that way today.' },
 ]
 
 const Ctx = createContext<{ start: () => void; active: boolean }>({ start: () => {}, active: false })

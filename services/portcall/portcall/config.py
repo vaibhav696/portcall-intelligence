@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     aisstream_api_key: str = ""
 
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+    # Address of the web app, used in links sent to people outside the app.
+    public_app_url: str = "http://localhost:8080/"
 
     # Sign-in with Supabase Auth. Leave supabase_url empty for the open demo, where the
     # role comes from the X-Role header. See portcall/api/auth.py.

@@ -123,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       isActive={to === '/tower' ? pathname === '/tower' || pathname.startsWith('/calls') : pathname.startsWith(to)}
       onClick={(e: React.MouseEvent) => { e.preventDefault(); setNavOpen(false); navigate(to) }}
       aria-disabled={disabled || undefined}
-      title={disabled ? 'Needs PMS data at this port' : undefined}
+      title={disabled ? 'No berths registered at this port yet' : undefined}
     >
       {label}
     </SideNavLink>

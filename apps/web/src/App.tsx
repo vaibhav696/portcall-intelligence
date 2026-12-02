@@ -12,6 +12,7 @@ import Alerts from './pages/Alerts'
 import PortSettings from './pages/PortSettings'
 import WhatIf from './pages/WhatIf'
 import Profile from './pages/Profile'
+import Share from './pages/Share'
 import { ForgotPassword, ResetPassword, SignIn, SignUp } from './pages/Auth'
 import { useAuth } from './lib/auth'
 
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/signup" element={<GuestOnly><SignUp /></GuestOnly>} />
           <Route path="/forgot" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
           <Route path="/reset" element={<ResetPassword />} />
+          <Route path="/share/:token" element={<Share />} />
           <Route path="*" element={
             <RequireAuth>
             <AppShell>

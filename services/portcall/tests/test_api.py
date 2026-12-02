@@ -38,10 +38,13 @@ def call_by_name(client, name, headers=PA):
     return next(c for c in client.get("/api/ports/OMSOH/calls", headers=headers).json() if c["vessel"] == name)
 
 
-def test_ports_expose_features(client):
+def test_every_port_with_berths_can_plan(client):
     ports = {p["code"]: p for p in client.get("/api/ports").json()}
     assert ports["OMSOH"]["features"]["berth_planner"] is True
-    assert ports["OMDQM"]["features"]["berth_planner"] is False
+    assert ports["OMDQM"]["features"]["berth_planner"] is True  # no PMS: the plan is typed in
+    assert [ports[c]["level"] for c in ("OMDQM", "OMSOH", "OMSLL")] == [1, 2, 3]
+    assert ports["OMSLL"]["reference_label"] == "SCN" and ports["OMDQM"]["reference_label"] == "Reference"
+    assert ports["OMSLL"]["readiness_items"][0]["msw_term"] == "SCN"
 
 
 def test_conflict_and_options(client):
@@ -75,9 +78,9 @@ def test_reject_needs_reason(client):
     assert r.status_code == 409
 
 
-def test_schedule_needs_pms(client):
-    assert client.get("/api/ports/OMSOH/schedule").status_code == 200
-    assert client.get("/api/ports/OMDQM/schedule").status_code == 409
+def test_schedule_works_without_pms(client):
+    assert client.get("/api/ports/OMSOH/schedule").json()["plan_source"] == "pms"
+    assert client.get("/api/ports/OMDQM/schedule").json()["plan_source"] == "manual"
 
 
 def test_whatif_changes_nothing_live(client):
