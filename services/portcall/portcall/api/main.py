@@ -309,3 +309,91 @@ def ack(alert_id: int, s: DB, user: CurrentUser) -> None:
         raise HTTPException(404, "Alert not found.")
     if s.get(AlertAck, (alert_id, user.role)) is None:
         s.add(AlertAck(alert_id=alert_id, role=user.role, acked_at=clock.now(s)))
+
+
+def _signed(m: int) -> str:
+    h, r = divmod(abs(m), 60)
+    return ("+" if m >= 0 else "−") + " ".join(x for x in (f"{h} h" if h else "", f"{r} m" if r else "") if x)
+
+
+@app.post("/api/ports/{code}/whatif", response_model=S.WhatIfOut)
+def whatif(code: str, body: S.WhatIfIn, s: DB, user: CurrentUser) -> dict:
+    """Re-run the plan with the changes applied and compare it with the live plan. Nothing is saved."""
+    p = get_port(s, code)
+    now = clock.now(s)
+    if len(body.changes) > 10:
+        raise HTTPException(422, "Use at most 10 changes in one scenario.")
+    active = {c.id: c for c in service.active_calls(s, p)}
+    sim = service.Scenario()
+    labels: list[str] = []
+
+    def call_in(cid: int | None) -> PortCall:
+        c = active.get(cid or -1)
+        if c is None or not user.sees(c):
+            raise HTTPException(404, "That vessel is not an active call at this port.")
+        return c
+
+    for ch in body.changes:
+        if abs(ch.minutes) > 24 * 60:
+            raise HTTPException(422, "Move a time by at most 24 hours.")
+        if ch.type == "delay":
+            c = call_in(ch.call_id)
+            if c.status != "expected":
+                raise HTTPException(422, f"{c.vessel.name} has already arrived, so its arrival cannot be moved.")
+            sim.eta_shift[c.id] = sim.eta_shift.get(c.id, timedelta()) + timedelta(minutes=ch.minutes)
+            labels.append(f"{c.vessel.name.replace('MV Sample ', '')} arrives {_signed(ch.minutes)}")
+        elif ch.type == "release":
+            c = call_in(ch.call_id)
+            if not c.planned_berth or not c.planned_berth_start:
+                raise HTTPException(422, f"{c.vessel.name} has no berth slot to move.")
+            sim.release_shift[c.id] = sim.release_shift.get(c.id, timedelta()) + timedelta(minutes=ch.minutes)
+            labels.append(f"{c.vessel.name.replace('MV Sample ', '')} leaves Berth {c.planned_berth.code} {_signed(ch.minutes)}")
+        else:
+            if not p.has("pms"):
+                raise HTTPException(409, "Closing a berth needs PMS data at this port.")
+            if ch.berth not in {b.code for b in p.berths}:
+                raise HTTPException(422, f"No berth {ch.berth} at this port.")
+            if not 0 < ch.hours <= 48:
+                raise HTTPException(422, "Close a berth for between 1 and 48 hours.")
+            start = now + timedelta(minutes=max(0, ch.start_in_minutes))
+            end = start + timedelta(hours=ch.hours)
+            sim.closures.append(service.Window(-1 - len(sim.closures), ch.berth, start, end))
+            labels.append(f"Berth {ch.berth} closed {hhmm(start)}–{hhmm(end)}")
+
+    before = [v for v in service.port_view(s, p, now) if user.sees(v.call)]
+    after = [v for v in service.port_view(s, p, now, sim) if user.sees(v.call)]
+
+    def totals(vs: list[service.CallView]) -> dict:
+        return {"waiting_minutes": sum(v.wait_min for v in vs), "conflicts": sum(v.conflict for v in vs),
+                "high_risk": sum(v.risk == "high" for v in vs)}
+
+    def bars(vs: list[service.CallView], scen: service.Scenario | None) -> list[dict]:
+        out = []
+        for v in vs:
+            c = v.call
+            if not (v.berth and c.planned_berth_start):
+                continue
+            start = c.planned_berth_start if c.status == "alongside" else max(c.planned_berth_start, v.berth_ready or c.planned_berth_start)
+            end = (c.release_to or start + timedelta(minutes=c.ops_minutes)) + (scen.release_shift.get(c.id, timedelta()) if scen else timedelta())
+            out.append({"call_id": c.id, "label": c.vessel.name.replace("MV Sample ", ""), "berth": v.berth, "start": start, "end": end,
+                        "conflict": v.conflict})
+        return out
+
+    def top(v: service.CallView) -> dict | None:
+        o = next((o for o in v.options if o.recommended), None)
+        return {"title": o.title, "wait_min": o.wait_min} if o else None
+
+    rows = []
+    for a in after:
+        b0 = next(x for x in before if x.call.id == a.call.id)
+        changed = (b0.wait_min, b0.conflict, b0.risk, b0.eta, b0.berth_ready, (top(b0) or {}).get("title")) != \
+                  (a.wait_min, a.conflict, a.risk, a.eta, a.berth_ready, (top(a) or {}).get("title"))
+        rows.append({"id": a.call.id, "vessel": a.call.vessel.name, "status": a.call.status, "berth": a.berth,
+                     "eta_before": b0.eta, "eta_after": a.eta, "ready_before": b0.berth_ready, "ready_after": a.berth_ready,
+                     "wait_before": b0.wait_min, "wait_after": a.wait_min, "conflict_before": b0.conflict, "conflict_after": a.conflict,
+                     "risk_before": b0.risk, "risk_after": a.risk, "changed": changed,
+                     "recommendation_before": top(b0), "recommendation": top(a)})
+    rows.sort(key=lambda r: (not r["changed"], -(r["wait_after"] - r["wait_before"])))
+    return {"now": now, "labels": labels, "baseline": totals(before), "scenario": totals(after), "calls": rows,
+            "timeline": {"berths": [b.code for b in p.berths], "before": bars(before, None), "after": bars(after, sim),
+                         "closures": [{"berth": w.berth, "start": w.start, "end": w.end} for w in sim.closures]}}

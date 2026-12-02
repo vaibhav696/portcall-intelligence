@@ -64,11 +64,21 @@ def active_calls(s: Session, port: Port) -> list[PortCall]:
     ))
 
 
-def berth_windows(calls: list[PortCall]) -> list[Window]:
+@dataclass
+class Scenario:
+    """A what-if applied on top of the live plan. Nothing in it is written to the database."""
+    eta_shift: dict[int, timedelta] = field(default_factory=dict)
+    release_shift: dict[int, timedelta] = field(default_factory=dict)
+    closures: list[Window] = field(default_factory=list)
+
+
+def berth_windows(calls: list[PortCall], sim: Scenario | None = None) -> list[Window]:
     out = []
     for c in calls:
         if c.planned_berth and c.planned_berth_start:
             end = c.release_to or c.planned_berth_start + timedelta(minutes=c.ops_minutes)
+            if sim:
+                end += sim.release_shift.get(c.id, timedelta())
             out.append(Window(c.id, c.planned_berth.code, c.planned_berth_start, end))
     return out
 
@@ -77,13 +87,13 @@ def berth_specs(port: Port) -> list[BerthSpec]:
     return [BerthSpec(b.code, float(b.max_loa_m), float(b.max_draught_m), tuple(b.cargo_types)) for b in port.berths]
 
 
-def port_view(s: Session, port: Port, now: datetime | None = None) -> list[CallView]:
+def port_view(s: Session, port: Port, now: datetime | None = None, sim: Scenario | None = None) -> list[CallView]:
     now = now or clock.now(s)
     calls = active_calls(s, port)
     preds = latest_predictions(s, [c.id for c in calls])
     decs = latest_decisions(s, [c.id for c in calls])
     pms = port.has("pms")
-    windows = berth_windows(calls) if pms else []
+    windows = (berth_windows(calls, sim) + (sim.closures if sim else [])) if pms else []
     specs = berth_specs(port) if pms else []
     views = []
     for c in calls:
@@ -94,6 +104,8 @@ def port_view(s: Session, port: Port, now: datetime | None = None) -> list[CallV
             eta, conf, dist = p.eta, p.confidence_min, p.distance_nm
         else:
             eta, conf, dist = c.declared_eta, None, None
+        if sim and c.status == "expected":
+            eta += sim.eta_shift.get(c.id, timedelta())
         delta = minutes(eta - c.declared_eta) if c.status == "expected" else 0
 
         berth = c.planned_berth.code if (pms and c.planned_berth) else None

@@ -21,6 +21,8 @@ const STEPS: Step[] = [
     text: 'The engine checked every berth that fits this ship. The recommended option has no wait. Only the Port Authority can accept it. Try it, then press Next.' },
   { route: '/berths', target: '[data-tour="gantt"]', title: 'Berth timeline',
     text: 'Confirmed occupancy from the port system, planned calls in blue and the terminal’s release forecast hatched. Red stripes mark a plan that collides.' },
+  { route: '/whatif', target: '[data-tour="whatif"]', title: 'Try it before you commit',
+    text: 'The what-if simulator re-runs the plan with a change: a late arrival, cargo work finishing early, a berth closed. Pick a ready-made scenario and watch what moves. Nothing here touches the live plan.' },
   { route: '/alerts', target: '[data-tour="alerts"]', title: 'Everyone hears about it',
     text: 'Accepting an option alerts the agent, the Marine Department and the terminal. Change “Signed in as” to see each role’s view.' },
   { route: '/settings', target: '[data-tour="integrations"]', title: 'Every port is different',

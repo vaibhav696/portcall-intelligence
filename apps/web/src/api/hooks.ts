@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, DEMO } from './client'
-import type { Alert, Call, CallDetail, Port, Positions, Schedule, Summary } from './types'
+import type { Alert, Call, CallDetail, Port, Positions, Schedule, Summary, WhatIfChange, WhatIfResult } from './types'
 import { useSession } from '../lib/session'
 
 const LIVE = 5_000 // the worker refreshes predictions every few seconds
@@ -92,4 +92,17 @@ export interface AccuracyPoint { hours_before: number; mean_abs_error_min: numbe
 export function useAccuracy() {
   const { role } = useSession()
   return useQuery({ queryKey: ['accuracy'], queryFn: () => api<AccuracyPoint[]>('/insights/accuracy', role), enabled: DEMO, staleTime: Infinity })
+}
+
+/** Re-runs the plan with the scenario applied. Nothing is saved; it refreshes as the clock moves. */
+export function useWhatIf(changes: WhatIfChange[]) {
+  const { port, role } = useSession()
+  return useQuery({
+    queryKey: ['whatif', port, role, JSON.stringify(changes)],
+    queryFn: () => api<WhatIfResult>(`/ports/${port}/whatif`, role, { method: 'POST', body: JSON.stringify({ changes }) }),
+    enabled: changes.length > 0,
+    refetchInterval: 15_000,
+    placeholderData: (prev) => prev,
+    retry: false,
+  })
 }

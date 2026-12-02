@@ -21,12 +21,13 @@ function Mark({ size = 28 }: { size?: number }) {
 const STEPS = [
   { icon: Location, title: 'Read', text: 'Approved calls and clearances from MSW/PCS, live AIS positions, the port’s berth plan and the terminal’s cargo progress.' },
   { icon: ChartLine, title: 'Predict', text: 'Arrival at the pilot station, when each berth will really be free, and which plans are about to collide, hours before the ship arrives.' },
-  { icon: CheckmarkOutline, title: 'Decide', text: 'Ranked options that fit the ship. The Port Authority accepts one, and the agent, marine and terminal are told at once.' },
+  { icon: CheckmarkOutline, title: 'Decide', text: 'Ranked options that fit the ship, and a what-if simulator to test a change first. The Port Authority accepts one, and the agent, marine and terminal are told at once.' },
 ]
 
 const SHOTS = [
   { src: 'shots/call.png', title: 'Every flag explained', text: 'Why a call is at risk, how its ETA has moved, its clearance status and the options, on one screen.' },
   { src: 'shots/berths.png', title: 'The berth day at a glance', text: 'Confirmed, planned and predicted occupancy, the terminal’s release forecast and every collision.' },
+  { src: 'shots/whatif.png', title: 'What happens if…?', text: 'Move an arrival or a berth release, or close a berth, and see the knock-on waiting, conflicts and new options before anything changes.' },
 ]
 
 const SOURCES = ['MSW / PCS', 'AIS provider', 'Port Management System', 'Terminal Operating System', 'Marine, pilots and tugs', 'Weather and tide']
@@ -123,7 +124,7 @@ export default function Landing() {
 
       <section className="pc-cta-band">
         <h2>Watch one conflict get solved.</h2>
-        <p>A vessel on time, a berth that isn’t. Two minutes, nine steps.</p>
+        <p>A vessel on time, a berth that isn’t. Two minutes, ten steps.</p>
         <Button renderIcon={ArrowRight} onClick={start}>Start the tour</Button>
       </section>
 

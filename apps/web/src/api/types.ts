@@ -123,3 +123,45 @@ export interface Positions {
   }[]
   port: { pilot: [number, number]; anchorage: [number, number]; berths: { code: string; coordinates: [number, number] }[] }
 }
+
+export interface WhatIfChange {
+  type: 'delay' | 'release' | 'close_berth'
+  call_id?: number
+  minutes?: number
+  berth?: string
+  start_in_minutes?: number
+  hours?: number
+}
+
+export interface WhatIfTotals { waiting_minutes: number; conflicts: number; high_risk: number }
+
+export interface WhatIfCall {
+  id: number
+  vessel: string
+  status: string
+  berth: string | null
+  eta_before: string
+  eta_after: string
+  ready_before: string | null
+  ready_after: string | null
+  wait_before: number
+  wait_after: number
+  conflict_before: boolean
+  conflict_after: boolean
+  risk_before: Risk
+  risk_after: Risk
+  changed: boolean
+  recommendation_before: { title: string; wait_min: number } | null
+  recommendation: { title: string; wait_min: number } | null
+}
+
+export interface WhatIfBar { call_id: number; label: string; berth: string; start: string; end: string; conflict: boolean }
+
+export interface WhatIfResult {
+  now: string
+  labels: string[]
+  baseline: WhatIfTotals
+  scenario: WhatIfTotals
+  calls: WhatIfCall[]
+  timeline: { berths: string[]; before: WhatIfBar[]; after: WhatIfBar[]; closures: { berth: string; start: string; end: string }[] }
+}

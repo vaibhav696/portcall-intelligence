@@ -15,7 +15,7 @@ import {
   SkipToContent,
   Tag,
 } from '@carbon/react'
-import { Asleep, Dashboard, Help, Light, Notification, NotificationNew, Renew, Settings, Timeline } from '@carbon/icons-react'
+import { Asleep, Chemistry, Dashboard, Help, Light, Notification, NotificationNew, Renew, Settings, Timeline } from '@carbon/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTour } from './Tour'
 import { DEMO } from '../api/client'
@@ -122,6 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SideNavItems>
             {nav('/tower', 'Control Tower', Dashboard)}
             {berthReady ? nav('/berths', 'Berth Planner', Timeline) : nav('/berths', 'Berth Planner', Timeline, true)}
+            {nav('/whatif', 'What-if simulator', Chemistry)}
             {nav('/alerts', open ? `Alerts (${open})` : 'Alerts', Notification)}
             <SideNavDivider />
             {nav('/settings', 'Port Settings', Settings)}

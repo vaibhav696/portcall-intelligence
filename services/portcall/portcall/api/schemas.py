@@ -161,3 +161,78 @@ class IntegrationIn(BaseModel):
 
 class PortSettingsIn(BaseModel):
     eta_threshold_minutes: int
+
+
+class WhatIfChange(BaseModel):
+    type: Literal["delay", "release", "close_berth"]
+    call_id: int | None = None
+    minutes: int = 0
+    berth: str | None = None
+    start_in_minutes: int = 0
+    hours: float = 0
+
+
+class WhatIfIn(BaseModel):
+    changes: list[WhatIfChange]
+
+
+class WhatIfTotals(BaseModel):
+    waiting_minutes: int
+    conflicts: int
+    high_risk: int
+
+
+class Recommendation(BaseModel):
+    title: str
+    wait_min: int
+
+
+class WhatIfCall(BaseModel):
+    id: int
+    vessel: str
+    status: str
+    berth: str | None
+    eta_before: datetime
+    eta_after: datetime
+    ready_before: datetime | None
+    ready_after: datetime | None
+    wait_before: int
+    wait_after: int
+    conflict_before: bool
+    conflict_after: bool
+    risk_before: Risk
+    risk_after: Risk
+    changed: bool
+    recommendation_before: Recommendation | None
+    recommendation: Recommendation | None
+
+
+class WhatIfBar(BaseModel):
+    call_id: int
+    label: str
+    berth: str
+    start: datetime
+    end: datetime
+    conflict: bool
+
+
+class WhatIfClosure(BaseModel):
+    berth: str
+    start: datetime
+    end: datetime
+
+
+class WhatIfTimeline(BaseModel):
+    berths: list[str]
+    before: list[WhatIfBar]
+    after: list[WhatIfBar]
+    closures: list[WhatIfClosure]
+
+
+class WhatIfOut(BaseModel):
+    now: datetime
+    labels: list[str]
+    baseline: WhatIfTotals
+    scenario: WhatIfTotals
+    calls: list[WhatIfCall]
+    timeline: WhatIfTimeline

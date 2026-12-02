@@ -81,6 +81,9 @@ function predictEta(fixes: Fix[], pilot: [number, number]): EtaResult | null {
 
 // ---------- planning (port of domain/planning.py) ----------
 interface Win { callId: number; berth: string; start: number; end: number }
+/** A what-if scenario applied on top of the live plan. Nothing in it is saved. */
+interface Sim { etaShift: Map<number, number>; releaseShift: Map<number, number>; extraWins: Win[] }
+export interface WhatIfChange { type: 'delay' | 'release' | 'close_berth'; call_id?: number; minutes?: number; berth?: string; start_in_minutes?: number; hours?: number }
 interface Opt {
   key: string; kind: 'berth' | 'hold' | 'window'; title: string; detail: string; wait_min: number
   berth: string | null; start: number | null; window_from: number | null; window_to: number | null
@@ -166,22 +169,24 @@ class Engine {
   predictAt(c: Call, t: number) { return predictEta(this.fixes(c, t), this.ports.get(c.port)!.spec.pilot) }
 
   // ---------- views (port of service.port_view) ----------
-  windows(calls: Call[]): Win[] {
+  windows(calls: Call[], sim?: Sim): Win[] {
     return calls.filter((c) => c.plannedBerth && c.plannedStart != null).map((c) => ({
-      callId: c.id, berth: c.plannedBerth!, start: c.plannedStart!, end: c.release ? c.release[1] : c.plannedStart! + c.spec.ops * MIN,
+      callId: c.id, berth: c.plannedBerth!, start: c.plannedStart!,
+      end: (c.release ? c.release[1] : c.plannedStart! + c.spec.ops * MIN) + (sim?.releaseShift.get(c.id) ?? 0),
     }))
   }
   latestDecision(id: number) { return [...this.decisions].reverse().find((d) => d.callId === id) ?? null }
 
-  view(portCode: string, now = this.now()) {
+  view(portCode: string, now = this.now(), sim?: Sim) {
     const port = this.ports.get(portCode)!
     const calls = this.calls.filter((c) => c.port === portCode && c.status !== 'departed')
     const pms = this.has(port, 'pms')
-    const windows = pms ? this.windows(calls) : []
+    const windows = pms ? [...this.windows(calls, sim), ...(sim?.extraWins ?? [])] : []
     return calls.map((c) => {
       let eta = c.declared, conf: number | null = null, dist: number | null = null
       if ((c.status === 'arrived' || c.status === 'alongside') && c.actualArrival != null) { eta = c.actualArrival; conf = 0; dist = 0 }
       else { const p = this.predictAt(c, now); if (p) { eta = p.eta; conf = p.confidence; dist = p.distance } }
+      if (c.status === 'expected' && sim?.etaShift.has(c.id)) eta += sim.etaShift.get(c.id)!
       const delta = c.status === 'expected' ? minutes(eta - c.declared) : 0
       const berth = pms && c.plannedBerth ? c.plannedBerth : null
       let ready: number | null = null, wait = 0, conflict = false, until: number | null = null
@@ -360,6 +365,7 @@ class Engine {
       return undefined
     }
     if (path === '/insights/accuracy') return this.accuracy()
+    if ((m = path.match(/^\/ports\/(\w+)\/whatif$/)) && method === 'POST') return this.whatif(getPort(m[1]), (body?.changes as WhatIfChange[]) ?? [], sees)
     throw new DemoError(404, `No route ${method} ${path} in the demo.`)
   }
 
@@ -494,6 +500,72 @@ class Engine {
       .filter((a) => { const c = a.call_id ? this.calls.find((x) => x.id === a.call_id) : null; return !c || sees(c) })
       .sort((a, b) => b.created_at - a.created_at || b.id - a.id)
       .map((a) => ({ id: a.id, call_id: a.call_id, kind: a.kind, severity: a.severity, title: a.title, body: a.body, created_at: new Date(a.created_at).toISOString(), acknowledged: a.acks.has(role) }))
+  }
+
+  /** Re-run the plan with the changes applied and compare it with the live plan. */
+  whatif(p: Port, changes: WhatIfChange[], sees: (c: Call) => boolean) {
+    const code = p.spec.code, now = this.now(), iso = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString())
+    if (changes.length > 10) throw new DemoError(422, 'Use at most 10 changes in one scenario.')
+    const sim: Sim = { etaShift: new Map(), releaseShift: new Map(), extraWins: [] }
+    const labels: string[] = []
+    const callIn = (id?: number) => {
+      const c = this.calls.find((x) => x.id === id && x.port === code && x.status !== 'departed')
+      if (!c || !sees(c)) throw new DemoError(404, 'That vessel is not an active call at this port.')
+      return c
+    }
+    const signed = (m: number) => `${m >= 0 ? '+' : '−'}${Math.floor(Math.abs(m) / 60) ? `${Math.floor(Math.abs(m) / 60)} h ` : ''}${Math.abs(m) % 60 ? `${Math.abs(m) % 60} m` : ''}`.trim()
+    for (const ch of changes) {
+      const mins = Math.round(Number(ch.minutes ?? 0))
+      if (ch.type === 'delay') {
+        const c = callIn(ch.call_id)
+        if (c.status !== 'expected') throw new DemoError(422, `${c.spec.vessel} has already arrived, so its arrival cannot be moved.`)
+        if (Math.abs(mins) > 24 * 60) throw new DemoError(422, 'Move an arrival by at most 24 hours.')
+        sim.etaShift.set(c.id, (sim.etaShift.get(c.id) ?? 0) + mins * MIN)
+        labels.push(`${c.spec.vessel.replace('MV Sample ', '')} arrives ${signed(mins)}`)
+      } else if (ch.type === 'release') {
+        const c = callIn(ch.call_id)
+        if (!c.plannedBerth || c.plannedStart == null) throw new DemoError(422, `${c.spec.vessel} has no berth slot to move.`)
+        if (Math.abs(mins) > 24 * 60) throw new DemoError(422, 'Move a release by at most 24 hours.')
+        sim.releaseShift.set(c.id, (sim.releaseShift.get(c.id) ?? 0) + mins * MIN)
+        labels.push(`${c.spec.vessel.replace('MV Sample ', '')} leaves Berth ${c.plannedBerth} ${signed(mins)}`)
+      } else if (ch.type === 'close_berth') {
+        if (!this.has(p, 'pms')) throw new DemoError(409, 'Closing a berth needs PMS data at this port.')
+        const berth = p.spec.berths.find((x) => x.code === ch.berth)
+        if (!berth) throw new DemoError(422, `No berth ${ch.berth} at this port.`)
+        const hours = Number(ch.hours ?? 0), startIn = Math.max(0, Number(ch.start_in_minutes ?? 0))
+        if (!(hours > 0 && hours <= 48)) throw new DemoError(422, 'Close a berth for between 1 and 48 hours.')
+        const start = now + startIn * MIN
+        sim.extraWins.push({ callId: -1 - sim.extraWins.length, berth: berth.code, start, end: start + hours * H })
+        labels.push(`Berth ${berth.code} closed ${hhmm(start)}–${hhmm(start + hours * H)}`)
+      } else throw new DemoError(422, `Unknown change ${String(ch.type)}.`)
+    }
+    const before = this.view(code, now).filter((v) => sees(v.call))
+    const after = this.view(code, now, sim).filter((v) => sees(v.call))
+    const totals = (vs: typeof before) => ({ waiting_minutes: vs.reduce((a, v) => a + v.wait, 0), conflicts: vs.filter((v) => v.conflict).length, high_risk: vs.filter((v) => v.risk === 'high').length })
+    const bars = (vs: typeof before, s?: Sim) => vs.filter((v) => v.berth && v.call.plannedStart != null).map((v) => {
+      const c = v.call, start = c.status === 'alongside' ? c.plannedStart! : Math.max(c.plannedStart!, v.ready ?? c.plannedStart!)
+      const end = (c.release ? c.release[1] : start + c.spec.ops * MIN) + (s?.releaseShift.get(c.id) ?? 0)
+      return { call_id: c.id, label: c.spec.vessel.replace('MV Sample ', ''), berth: v.berth, start: iso(start), end: iso(end), conflict: v.conflict }
+    })
+    const rows = after.map((a) => {
+      const b0 = before.find((x) => x.call.id === a.call.id)!
+      const topBefore = b0.options.find((o) => o.recommended), top = a.options.find((o) => o.recommended)
+      const changed = b0.wait !== a.wait || b0.conflict !== a.conflict || b0.risk !== a.risk || b0.eta !== a.eta || b0.ready !== a.ready
+        || (topBefore?.title ?? '') !== (top?.title ?? '')
+      return {
+        id: a.call.id, vessel: a.call.spec.vessel, status: a.call.status, berth: a.berth,
+        eta_before: iso(b0.eta), eta_after: iso(a.eta), ready_before: iso(b0.ready), ready_after: iso(a.ready),
+        wait_before: b0.wait, wait_after: a.wait, conflict_before: b0.conflict, conflict_after: a.conflict,
+        risk_before: b0.risk, risk_after: a.risk, changed,
+        recommendation_before: topBefore ? { title: topBefore.title, wait_min: topBefore.wait_min } : null,
+        recommendation: top ? { title: top.title, wait_min: top.wait_min } : null,
+      }
+    }).sort((x, y) => Number(y.changed) - Number(x.changed) || (y.wait_after - y.wait_before) - (x.wait_after - x.wait_before))
+    return {
+      now: iso(now), labels, baseline: totals(before), scenario: totals(after), calls: rows,
+      timeline: { berths: p.spec.berths.map((x) => x.code), before: bars(before), after: bars(after, sim),
+        closures: sim.extraWins.map((w) => ({ berth: w.berth, start: iso(w.start), end: iso(w.end) })) },
+    }
   }
 
   /** Backtest of the kinematic ETA on every demo track: mean absolute error by hours before arrival. */

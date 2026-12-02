@@ -78,3 +78,26 @@ def test_reject_needs_reason(client):
 def test_schedule_needs_pms(client):
     assert client.get("/api/ports/OMSOH/schedule").status_code == 200
     assert client.get("/api/ports/OMDQM/schedule").status_code == 409
+
+
+def test_whatif_changes_nothing_live(client):
+    before = client.get("/api/ports/OMSOH/summary").json()["waiting_minutes"]
+    delta = call_by_name(client, "MV Sample Delta")  # Delta holds Berth B4, which Horizon is waiting for
+    r = client.post("/api/ports/OMSOH/whatif", json={"changes": [{"type": "release", "call_id": delta["id"], "minutes": -240}]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["scenario"]["waiting_minutes"] < body["baseline"]["waiting_minutes"]
+    assert any(c["changed"] for c in body["calls"])
+    assert client.get("/api/ports/OMSOH/summary").json()["waiting_minutes"] == before
+
+
+def test_whatif_rejects_moving_an_arrived_vessel(client):
+    cobalt = call_by_name(client, "MV Sample Cobalt")
+    r = client.post("/api/ports/OMSOH/whatif", json={"changes": [{"type": "delay", "call_id": cobalt["id"], "minutes": 60}]})
+    assert r.status_code == 422
+
+
+def test_whatif_berth_closure_changes_recommendation(client):
+    r = client.post("/api/ports/OMSOH/whatif", json={"changes": [{"type": "close_berth", "berth": "B3", "start_in_minutes": 0, "hours": 24}]})
+    assert r.status_code == 200
+    assert r.json()["timeline"]["closures"][0]["berth"] == "B3"

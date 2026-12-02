@@ -128,6 +128,7 @@ FastAPI publishes the full contract at `/docs` (OpenAPI). Main routes:
 | `POST /api/calls/{id}/decisions` | Accept or reject an option (Port Authority; rejecting needs a reason) |
 | `GET /api/ports/{code}/schedule` | Berth timeline (ports with PMS only) |
 | `GET /api/ports/{code}/positions` | Latest positions as GeoJSON |
+| `POST /api/ports/{code}/whatif` | Re-run the plan with a late arrival, an early or late berth release, or a berth closure, and compare it with the live plan. Read only: nothing is saved |
 | `GET /api/ports/{code}/alerts`, `POST /api/alerts/{id}/ack` | Alerts for the user's role and acknowledgement |
 
 **Identity.** The demo reads the role from the `X-Role` header and the agency from `X-Agent`. In production these come from the platform's OIDC token, issued by the shared identity layer, and the API checks them the same way: only the Port Authority decides, and a shipping agent sees only its own vessels.
