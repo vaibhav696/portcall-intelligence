@@ -50,7 +50,7 @@ export default function Alerts() {
       {alerts.isLoading ? <DataTableSkeleton headers={headers} rowCount={5} /> : (
         <DataTable rows={list.map((a) => ({ id: String(a.id) }))} headers={headers}>
           {({ rows, headers: hs, getHeaderProps, getTableProps, getTableContainerProps }) => (
-            <TableContainer title="Alerts" description="Newest first." {...getTableContainerProps()}>
+            <TableContainer title="Alerts" description="Newest first." {...getTableContainerProps()} data-tour="alerts">
               <TableToolbar aria-label="Alert filters">
                 <TableToolbarContent>
                   <ContentSwitcher size="md" selectedIndex={show === 'open' ? 0 : 1} onChange={({ name }) => setShow(name as 'open' | 'all')} style={{ maxWidth: '20rem' }}>

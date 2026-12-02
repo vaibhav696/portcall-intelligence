@@ -40,7 +40,7 @@ export default function BerthPlanner() {
       </div>
       {schedule.isLoading && <DataTableSkeleton rowCount={5} columnCount={2} showHeader={false} showToolbar={false} />}
       {data && (
-        <section className="pc-panel">
+        <section className="pc-panel" data-tour="gantt">
           <div className="pc-gantt">
             <div className="pc-gantt__inner">
               <div className="pc-gantt__axis">

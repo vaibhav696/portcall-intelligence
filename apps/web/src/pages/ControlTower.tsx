@@ -21,6 +21,7 @@ import { useCalls, useCurrentPort, usePositions, useSummary } from '../api/hooks
 import type { Call } from '../api/types'
 import { ClearanceSteps, EtaDelta, RiskTag } from '../components/bits'
 import { VesselMap } from '../components/VesselMap'
+import { Insights } from '../components/Insights'
 import { duration, usePortTime } from '../lib/format'
 import { ROLES, useSession } from '../lib/session'
 
@@ -45,7 +46,7 @@ function Kpis() {
     </div>
   )
   return (
-    <section className="pc-kpis" aria-label="Summary">
+    <section className="pc-kpis" aria-label="Summary" data-tour="kpis">
       {tile('Port calls tracked', s?.calls ?? '–', 'Approved SCNs not yet departed')}
       {tile(`ETA moved over ${thr} h`, s?.material_eta_changes ?? '–', 'Predicted against declared ETA', s?.material_eta_changes ? 'pc-kpi--warning' : '')}
       {s?.conflicts == null
@@ -61,7 +62,7 @@ function Kpis() {
 function Attention({ calls }: { calls: Call[] }) {
   const items = calls.filter((c) => c.risk !== 'low' && c.status !== 'alongside').slice(0, 5)
   return (
-    <section className="pc-panel" aria-labelledby="attention-h">
+    <section className="pc-panel" aria-labelledby="attention-h" data-tour="attention">
       <div className="pc-panel__head">
         <h2 id="attention-h">Needs attention</h2>
         <span>{items.length} calls</span>
@@ -155,7 +156,7 @@ export default function ControlTower() {
       <Kpis />
 
       <div className="pc-split">
-        <section className="pc-panel" aria-labelledby="map-h">
+        <section className="pc-panel" aria-labelledby="map-h" data-tour="map">
           <div className="pc-panel__head">
             <h2 id="map-h">Approach and berths</h2>
             <span>Select a vessel to open the call</span>
@@ -170,6 +171,8 @@ export default function ControlTower() {
         </section>
         <Attention calls={calls.data ?? []} />
       </div>
+
+      <Insights calls={calls.data ?? []} />
 
       {calls.isLoading ? (
         <DataTableSkeleton headers={headers} rowCount={6} showHeader={false} />

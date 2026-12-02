@@ -34,7 +34,7 @@ function Facts({ c }: { c: CallDetail }) {
     <div className={bad ? 'bad' : ''}><dt>{label}</dt><dd>{value}</dd></div>
   )
   return (
-    <dl className="pc-facts">
+    <dl className="pc-facts" data-tour="facts">
       {fact('Declared ETA', time(c.declared_eta))}
       {fact(c.status === 'expected' ? 'Predicted ETA' : 'Actual arrival', time(c.predicted_eta) + (c.confidence_min ? ` ±${c.confidence_min}m` : ''), Math.abs(c.delta_min) >= thr)}
       {fact('Difference', c.status === 'expected' ? signed(c.delta_min) : '–')}
@@ -97,7 +97,7 @@ function Options({ c }: { c: CallDetail }) {
 
   if (c.options.length === 0) {
     return (
-      <section className="pc-panel">
+      <section className="pc-panel" data-tour="options">
         <div className="pc-panel__head"><h2>Recommended options</h2></div>
         <div className="pc-panel__body">
           {c.decision?.accepted
@@ -109,7 +109,7 @@ function Options({ c }: { c: CallDetail }) {
   }
 
   return (
-    <section className="pc-panel" aria-labelledby="opt-h">
+    <section className="pc-panel" aria-labelledby="opt-h" data-tour="options">
       <div className="pc-panel__head"><h2 id="opt-h">Recommended options</h2><span>The Port Authority decides</span></div>
       <div className="pc-panel__body pc-stack" style={{ paddingBottom: '1rem', gap: '0.75rem' }}>
         {!pa && <InlineNotification kind="info" lowContrast hideCloseButton title="View only." subtitle="Only a Port Authority user can accept or reject an option." />}
@@ -174,7 +174,7 @@ export default function CallDetailPage() {
   return (
     <div className="pc-page">
       <Breadcrumb noTrailingSlash>
-        <BreadcrumbItem><Link to="/">Control Tower</Link></BreadcrumbItem>
+        <BreadcrumbItem><Link to="/tower">Control Tower</Link></BreadcrumbItem>
         <BreadcrumbItem isCurrentPage>{c?.vessel ?? 'Port call'}</BreadcrumbItem>
       </Breadcrumb>
 

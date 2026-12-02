@@ -45,7 +45,7 @@ export default function PortSettings() {
         <InlineNotification kind="error" lowContrast title="Not saved." subtitle={String((setIntegration.error ?? setThreshold.error)?.message)} />
       )}
 
-      <section aria-labelledby="int-h">
+      <section aria-labelledby="int-h" data-tour="integrations">
         <h2 id="int-h" className="cds--type-heading-03" style={{ marginBottom: '1rem' }}>Integrations</h2>
         <div className="pc-settings">
           {SYSTEMS.map((s) => (

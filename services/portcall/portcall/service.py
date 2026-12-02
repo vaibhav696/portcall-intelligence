@@ -142,8 +142,9 @@ def refresh(s: Session) -> None:
                 _predict(s, port, c, now)
         s.flush()
         for v in port_view(s, port, now):
+            planned_before = v.call.planned_berth_start
             _advance_status(s, port, v, now)
-            _raise_alerts(s, port, v, now)
+            _raise_alerts(s, port, v, now, planned_before)
 
 
 def _predict(s: Session, port: Port, c: PortCall, now: datetime) -> None:
@@ -181,19 +182,20 @@ def _advance_status(s: Session, port: Port, v: CallView, now: datetime) -> None:
             c.status = "departed"
 
 
-def _raise_alerts(s: Session, port: Port, v: CallView, now: datetime) -> None:
+def _raise_alerts(s: Session, port: Port, v: CallView, now: datetime, planned_before: datetime | None) -> None:
     c, thr = v.call, port.eta_threshold_minutes
     if c.status == "expected" and abs(v.delta_min) >= thr:
         why = f" {c.cause_note}." if c.cause_note else ""
         add_alert(s, port, c, "eta_change", "warning", f"ETA changed: {c.vessel.name}",
                   f"Predicted arrival {hhmm(v.eta)} against declared {hhmm(c.declared_eta)}.{why}",
                   ["port_authority", "shipping_agent", "marine"], f"eta:{c.id}:{'late' if v.delta_min > 0 else 'early'}", now)
-    if v.conflict and v.conflict_until:
+    # Use the plan as it stood when the conflict was computed; going alongside moves the start.
+    if v.conflict and v.conflict_until and planned_before and c.status != "alongside":
         add_alert(s, port, c, "berth_conflict", "critical", f"Berth conflict: {c.vessel.name}",
-                  f"Berth {v.berth} is planned from {hhmm(c.planned_berth_start)} but is predicted free only at "
+                  f"Berth {v.berth} is planned from {hhmm(planned_before)} but is predicted free only at "
                   f"{hhmm(v.conflict_until)}. Options are ready.",
                   ["port_authority", "terminal_operator", "shipping_agent"],
-                  f"conflict:{c.id}:{v.berth}:{c.planned_berth_start.isoformat()}", now)
+                  f"conflict:{c.id}:{v.berth}:{planned_before.isoformat()}", now)
 
 
 class DecisionError(ValueError):

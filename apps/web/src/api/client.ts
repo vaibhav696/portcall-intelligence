@@ -9,7 +9,23 @@ export class ApiError extends Error {
   }
 }
 
+/** True when built for a static host (GitHub Pages): the in-browser demo engine answers instead of the API. */
+export const DEMO = import.meta.env.VITE_DEMO === 'true'
+
+async function demoApi<T>(path: string, role: Role, init: RequestInit): Promise<T> {
+  const { demoEngine, DemoError } = await import('../demo/engine')
+  await new Promise((r) => setTimeout(r, 60)) // feel like a network call
+  try {
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null
+    return demoEngine().handle(init.method ?? 'GET', path, role, body) as T
+  } catch (e) {
+    if (e instanceof DemoError) throw new ApiError(e.status, e.message)
+    throw e
+  }
+}
+
 export async function api<T>(path: string, role: Role, init: RequestInit = {}): Promise<T> {
+  if (DEMO) return demoApi<T>(path, role, init)
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: {

@@ -6,7 +6,7 @@ All vessel names, identifiers, coordinates and times in this repository are samp
 
 **Stack:** Python 3.11 (FastAPI, SQLAlchemy, pyais) · PostgreSQL 16 + PostGIS · React + TypeScript on the IBM Carbon Design System · MapLibre GL JS. Full reasoning, licences and the data model are in [docs/architecture.md](docs/architecture.md); decision records are in [docs/adr](docs/adr/README.md).
 
-**Live prototype:** https://vaibhav696.github.io/portcall-intelligence/ (the clickable single-file prototype with sample data; the full app below runs locally with Docker).
+**Live demo:** https://vaibhav696.github.io/portcall-intelligence/ — the full Carbon web app with a guided tour. On GitHub Pages it runs a demo engine in the browser (`apps/web/src/demo`, a TypeScript port of the Python ETA and berth logic), so it needs no server. The earlier single-file prototype is at [/prototype/](https://vaibhav696.github.io/portcall-intelligence/prototype/).
 
 ## Run it
 
@@ -44,8 +44,10 @@ Frontend (from `apps/web`):
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173, proxies /api to :8090
-npm run build
+npm run dev          # http://localhost:5173, proxies /api to :8090
+npm run demo         # same app on the in-browser demo engine, no backend needed
+npm run build        # production build against the API
+npm run build:pages  # demo build for GitHub Pages
 ```
 
 Configuration is through `PORTCALL_*` environment variables; see [.env.example](.env.example).

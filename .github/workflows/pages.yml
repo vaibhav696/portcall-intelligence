@@ -1,11 +1,12 @@
-# Publishes the clickable prototype (prototype/index.html) to GitHub Pages.
-# The full app (Python API, database, AIS worker) needs a server and is not part of this site.
-name: Deploy prototype to GitHub Pages
+# Publishes the web app to GitHub Pages in demo mode: the ETA and berth logic runs in the
+# browser (apps/web/src/demo), so the site needs no server. The earlier single-file
+# prototype stays at /prototype/ and the product PDFs at /docs/.
+name: Deploy web app to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths: ["prototype/**", "docs/*.pdf", ".github/workflows/pages.yml"]
+    paths: ["apps/web/**", "prototype/**", "docs/*.pdf", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,10 +26,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Build the app in demo mode
+        working-directory: apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:pages
       - name: Assemble site
         run: |
-          mkdir -p _site/docs
-          cp prototype/index.html _site/index.html
+          mkdir -p _site
+          cp -r apps/web/dist/. _site/
+          mkdir -p _site/prototype _site/docs
+          cp prototype/index.html _site/prototype/index.html
           cp docs/*.pdf _site/docs/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5

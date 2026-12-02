@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
+import { api, DEMO } from './client'
 import type { Alert, Call, CallDetail, Port, Positions, Schedule, Summary } from './types'
 import { useSession } from '../lib/session'
 
@@ -84,4 +84,12 @@ export function useSetThreshold() {
       api<Port>(`/ports/${port}`, role, { method: 'PATCH', body: JSON.stringify({ eta_threshold_minutes: minutes }) }),
     onSuccess: invalidate,
   })
+}
+
+export interface AccuracyPoint { hours_before: number; mean_abs_error_min: number; p90_error_min: number; samples: number }
+
+/** Demo only: backtest of the ETA model on the scenario tracks. */
+export function useAccuracy() {
+  const { role } = useSession()
+  return useQuery({ queryKey: ['accuracy'], queryFn: () => api<AccuracyPoint[]>('/insights/accuracy', role), enabled: DEMO, staleTime: Infinity })
 }

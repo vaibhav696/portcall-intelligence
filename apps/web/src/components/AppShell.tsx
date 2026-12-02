@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
+  Button,
   Dropdown,
   Header,
   HeaderGlobalAction,
@@ -14,7 +15,10 @@ import {
   SkipToContent,
   Tag,
 } from '@carbon/react'
-import { Asleep, Dashboard, Light, Notification, NotificationNew, Settings, Timeline } from '@carbon/icons-react'
+import { Asleep, Dashboard, Help, Light, Notification, NotificationNew, Renew, Settings, Timeline } from '@carbon/icons-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useTour } from './Tour'
+import { DEMO } from '../api/client'
 import { useAlerts, useCurrentPort, usePorts, useSummary } from '../api/hooks'
 import { ROLES, useSession } from '../lib/session'
 import { usePortTime } from '../lib/format'
@@ -31,6 +35,8 @@ function Mark() {
 }
 
 function ContextBar() {
+  const { start } = useTour()
+  const qc = useQueryClient()
   const { port, setPort, role, setRole } = useSession()
   const ports = usePorts().data ?? []
   const summary = useSummary().data
@@ -59,6 +65,12 @@ function ContextBar() {
         onChange={({ selectedItem }) => selectedItem && setRole(selectedItem.id)}
       />
       <span className="pc-contextbar__spacer" />
+      <Button kind="ghost" size="sm" renderIcon={Help} onClick={start}>Guided tour</Button>
+      {DEMO && (
+        <Button kind="ghost" size="sm" renderIcon={Renew} onClick={async () => { const { restartDemo } = await import('../demo/engine'); restartDemo(); qc.invalidateQueries() }}>
+          Restart demo
+        </Button>
+      )}
       <div className="pc-clock" aria-live="off">
         <span className="pc-live" aria-hidden="true" />
         <span className="pc-clock__time">{time(summary?.now)}</span>
@@ -81,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SideNavLink
       renderIcon={Icon}
       href={to}
-      isActive={to === '/' ? pathname === '/' || pathname.startsWith('/calls') : pathname.startsWith(to)}
+      isActive={to === '/tower' ? pathname === '/tower' || pathname.startsWith('/calls') : pathname.startsWith(to)}
       onClick={(e: React.MouseEvent) => { e.preventDefault(); setNavOpen(false); navigate(to) }}
       aria-disabled={disabled || undefined}
       title={disabled ? 'Needs PMS data at this port' : undefined}
@@ -108,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </HeaderGlobalBar>
         <SideNav aria-label="Main navigation" expanded={navOpen} isPersistent onOverlayClick={() => setNavOpen(false)} onSideNavBlur={() => setNavOpen(false)}>
           <SideNavItems>
-            {nav('/', 'Control Tower', Dashboard)}
+            {nav('/tower', 'Control Tower', Dashboard)}
             {berthReady ? nav('/berths', 'Berth Planner', Timeline) : nav('/berths', 'Berth Planner', Timeline, true)}
             {nav('/alerts', open ? `Alerts (${open})` : 'Alerts', Notification)}
             <SideNavDivider />
