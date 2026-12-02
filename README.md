@@ -6,6 +6,8 @@ All vessel names, identifiers, coordinates and times in this repository are samp
 
 **Stack:** Python 3.11 (FastAPI, SQLAlchemy, pyais) · PostgreSQL 16 + PostGIS · React + TypeScript on the IBM Carbon Design System · MapLibre GL JS. Full reasoning, licences and the data model are in [docs/architecture.md](docs/architecture.md); decision records are in [docs/adr](docs/adr/README.md).
 
+**Live prototype:** https://vaibhav696.github.io/portcall-intelligence/ (the clickable single-file prototype with sample data; the full app below runs locally with Docker).
+
 ## Run it
 
 Needs Docker Desktop running. Run every `docker compose` command from this folder (the one with `docker-compose.yml`).
